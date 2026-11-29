@@ -45,7 +45,7 @@ export interface Song {
 }
 
 /** How much of the center (lead voice) "Remove the voice" took out */
-export type VoicePreset = 'less' | 'normal' | 'more'
+export type VoicePreset = 'less' | 'normal' | 'more' | 'max'
 
 export interface SongTrack {
   /** data-relative media:// URL of the Ogg/Opus file in <data root>/tracks/ */

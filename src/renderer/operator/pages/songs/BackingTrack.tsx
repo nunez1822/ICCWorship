@@ -154,7 +154,7 @@ type Source = { path: string; name: string } | { url: string; name: string }
 /** the loaded song in the worker, for one source (kept while the operator tries presets and listens) */
 type Loaded = { key: string; job: TrackJob; channels: number; stereo: StereoCheck }
 
-const PRESETS: VoicePreset[] = ['less', 'normal', 'more']
+const PRESETS: VoicePreset[] = ['less', 'normal', 'more', 'max']
 const keyOf = (s: Source) => ('path' in s ? `p:${s.path}` : `u:${s.url}`)
 
 function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: () => void; initialSource?: Source }) {

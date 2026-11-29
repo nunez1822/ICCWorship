@@ -140,7 +140,7 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 2. Leave **Normal**; **▶ Listen to a 20-second sample**, switch **Original ⇄ Without voice**, **⏹ Stop**.
 3. **✓ Save the track**.
 **Expected**
-- Step 1: "How much: Less · Normal · More", the sample button and the limits note ("Works best on studio recordings…").
+- Step 1: "How much: Less · Normal · More · Maximum", the sample button and the limits note ("Works best on studio recordings…").
 - Step 2: the sample plays on this PC (A/B switch at the same moment of the song).
 - Step 3: progress "Removing the voice… %", then "🎵 Backing track ready."; the card shows the badge **voice removed**;
   the song's `track` has `vocalsRemoved: true, preset: 'normal'`.
@@ -287,3 +287,5 @@ stereo audio file to choose (a few minutes, so removing the voice takes a while)
 - "Without voice" makes the lead voice clearly quieter (roughly half as loud), not just slightly different; the
   instruments, the reverb and the stereo width stay. (Fully gone is not expected on a live recording: the part of the
   voice in the reverb and the congregation stay.) Normal takes out less, Less less still.
+- **Maximum** takes out a little more of the voice than More (on such a recording, a bit quieter again); the bass and
+  kick drum stay as loud as in the original, while some reverb and centered instruments (snare, keys) get quieter.

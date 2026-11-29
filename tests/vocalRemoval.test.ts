@@ -118,7 +118,7 @@ describe('removeCenter: the frame-by-frame processing itself', () => {
 })
 
 describe('removeCenter: what it takes out and what it leaves', () => {
-  for (const preset of ['normal', 'more'] as const) {
+  for (const preset of ['normal', 'more', 'max'] as const) {
     it(`${preset}: takes out a centered 1 kHz voice-like tone, keeps a hard-left 1.5 kHz one`, () => {
       const center = tone(1000)
       const left = tone(1500)
@@ -144,7 +144,7 @@ describe('removeCenter: what it takes out and what it leaves', () => {
 
   it('keeps a sound panned off-center (−9 dB on one side), takes a nearly-centered one (−3 dB) partly', () => {
     const l = tone(1000)
-    for (const preset of ['normal', 'more'] as const) {
+    for (const preset of ['normal', 'more', 'max'] as const) {
       const { L } = run(l, scale(l, 0.35), VOICE_PRESETS[preset])
       expect(Math.abs(db(level(L, 1000), level(l, 1000)))).toBeLessThan(1)
     }
@@ -160,7 +160,7 @@ describe('removeCenter: what it takes out and what it leaves', () => {
 
   it('keeps anti-phase sound (stereo wideners) on every preset', () => {
     const l = tone(1000)
-    for (const preset of ['less', 'normal', 'more'] as const) {
+    for (const preset of ['less', 'normal', 'more', 'max'] as const) {
       const { L } = run(l, scale(l, -1), VOICE_PRESETS[preset])
       expect(Math.abs(db(level(L, 1000), level(l, 1000)))).toBeLessThan(1)
     }
@@ -178,7 +178,7 @@ describe('removeCenter: what it takes out and what it leaves', () => {
     const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5) * 0.3
     const l = Float32Array.from({ length: LEN }, rnd)
     const r = Float32Array.from({ length: LEN }, rnd)
-    for (const preset of ['normal', 'more'] as const) {
+    for (const preset of ['normal', 'more', 'max'] as const) {
       const { L, R } = run(l, r, VOICE_PRESETS[preset])
       expect(10 * Math.log10(energy(L, R) / energy(l, r))).toBeGreaterThan(-3)
     }
@@ -208,10 +208,10 @@ describe('removeCenter: what it takes out and what it leaves', () => {
       const y = Float32Array.from(x, (s, i) => s - g * voice[i])
       return 10 * Math.log10(energy(y, y) / energy(reverb, reverb))
     }
-    for (const preset of ['normal', 'more'] as const) {
+    for (const preset of ['normal', 'more', 'max'] as const) {
       const { L, R } = run(l, r, VOICE_PRESETS[preset])
       const mid = Float32Array.from(L, (x, i) => (x + R[i]) / 2)
-      expect(left(mid, voice), `${preset}: voice left`).toBeLessThan(preset === 'more' ? -10 : -6)
+      expect(left(mid, voice), `${preset}: voice left`).toBeLessThan(preset === 'normal' ? -6 : -10)
       // the reverb stays (unrelated left/right is not "center"): some of it goes with the voice, never most of it
       expect(rest(L, nl), `${preset}: reverb left`).toBeGreaterThan(-4)
       expect(rest(R, nr), `${preset}: reverb right`).toBeGreaterThan(-4)
@@ -221,7 +221,7 @@ describe('removeCenter: what it takes out and what it leaves', () => {
   it('keeps centered bass and very high sounds (outside the band)', () => {
     for (const hz of [60, 16000]) {
       const c = tone(hz)
-      for (const preset of ['less', 'normal', 'more'] as const) {
+      for (const preset of ['less', 'normal', 'more', 'max'] as const) {
         const { L } = run(c, c.slice(), VOICE_PRESETS[preset])
         expect(Math.abs(db(level(L, hz), level(c, hz)))).toBeLessThan(1)
       }

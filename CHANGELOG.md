@@ -18,7 +18,8 @@ All notable changes to ICCWorship are documented here. The format is based on
 - **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording
   (lots of reverb and a singing congregation around it) almost untouched; it now finds the centered voice under the
   reverb and takes out several times more of it (about half its loudness on such a recording with More; studio
-  mixes much more). The reverb and the stereo width stay.
+  mixes much more). The reverb and the stereo width stay. A new strength, **Maximum**, above More, takes out a little
+  more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
 
 ## [1.1.0] - 2026-11-27
 

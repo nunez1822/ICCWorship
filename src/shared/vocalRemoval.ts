@@ -40,6 +40,9 @@ export interface VoiceOptions {
   p: 0.5 | 1 | 2
   /** how much of a perfectly centered sound is removed (0..1) */
   strength: number
+  /** how much more than the estimated voice share is taken (1 = the estimate; above 1 also takes some of the voice
+   *  that is in the reverb, and some reverb and centered instruments with it) */
+  boost?: number
   lowHz: number
   highHz: number
 }
@@ -47,7 +50,9 @@ export interface VoiceOptions {
 export const VOICE_PRESETS: Record<VoicePreset, VoiceOptions> = {
   less: { pan: 0.75, p: 2, strength: 0.85, lowHz: 150, highHz: 8000 },
   normal: { pan: 1, p: 1, strength: 0.95, lowHz: 150, highHz: 8000 },
-  more: { pan: 1.25, p: 0.5, strength: 1, lowHz: 120, highHz: 10000 }
+  more: { pan: 1.25, p: 0.5, strength: 1, lowHz: 120, highHz: 10000 },
+  // for recordings where More isn't enough (a live recording with a lot of reverb); costs more of the rest
+  max: { pan: 1.4, p: 0.5, strength: 1, lowHz: 150, highHz: 12000, boost: 2 }
 }
 
 const LAMBDA = 0.85
@@ -159,7 +164,7 @@ export function removeCenter(left: Float32Array, right: Float32Array, o: VoiceOp
           if (x > 0) {
             const smm = (sll + srr + 2 * slr) / 4 // |M|², M = (L+R)/2
             const share = Math.min(1, (((pan + 1) * (pan + 1)) / (4 * pan)) * (slr / smm)) // the primary's part of |M|²
-            raw = curve(Math.min(1, x) * share, o.p) * o.strength * band[k]
+            raw = curve(Math.min(1, Math.min(1, x) * share * (o.boost ?? 1)), o.p) * o.strength * band[k]
           }
         }
       }
