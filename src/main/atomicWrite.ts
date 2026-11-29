@@ -31,7 +31,7 @@ export function renameSyncWithRetry(from: string, to: string): void {
   }
 }
 
-async function renameWithRetry(from: string, to: string): Promise<void> {
+export async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let i = 1; ; i++) {
     try {
       await rename(from, to)

@@ -28,6 +28,11 @@ export function MediaPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [youtube, setYoutube] = useState(false)
   const ytJob = s.youtube?.job
+  // an item to show (a YouTube download just finished, "Use as a song's backing track…"): it is on the Library tab
+  const focusMedia = s.focus?.page === 'media' ? s.focus : undefined
+  useEffect(() => {
+    if (focusMedia) setTab('library')
+  }, [focusMedia])
 
   /** the same file imported again: Update / Keep both / Cancel (ProPresenter-style) */
   const [ask, setAsk] = useState<{ name: string; resolve: (c: 'update' | 'keep' | 'cancel') => void } | null>(null)

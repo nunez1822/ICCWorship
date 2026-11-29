@@ -638,7 +638,7 @@ function YouTubeTools() {
       if (r.ok) {
         const version = useApp.getState().youtube?.tools.versions['yt-dlp'] ?? ''
         s.toast(t(r.result === 'updated' ? 'youtube.settings.updated' : 'youtube.settings.current', { version }))
-      } else s.toast(youtubeErrorText(r.code), 'err', 10_000)
+      } else s.toast(r.code === 'busy' || r.code === 'no-space' ? youtubeErrorText(r.code) : t('youtube.settings.updateFailed'), 'err', 10_000)
     } catch (e) {
       toastError(e)
     } finally {

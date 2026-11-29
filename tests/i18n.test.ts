@@ -81,7 +81,7 @@ describe('translations', () => {
       // YouTube downloads: every error code, link problem and step has a message (src/shared/ytDownload.ts)
       'youtube.err': [...YT_ERROR_CODES],
       'youtube.link': ['not-youtube', 'not-video', 'playlist', 'channel'],
-      'youtube.step': ['tools', 'update', 'download', 'finish']
+      'youtube.step': ['check', 'tools', 'update', 'download', 'downloadOnly', 'finish']
     }
     const missing: string[] = []
     for (const [fam, keys] of Object.entries(families)) for (const k of keys) if (!EN.has(`${fam}.${k}`)) missing.push(`${fam}.${k}`)

@@ -7,7 +7,9 @@ import {
   normalizeInstalled,
   packagesNeeded,
   parseSha256Sums,
+  partialName,
   pickYtdlpRelease,
+  stalePartials,
   TOOL_PACKAGES,
   unpackedBytes,
   YTDLP_EXE,
@@ -173,5 +175,18 @@ describe('leftoverToolFiles', () => {
     expect(
       leftoverToolFiles(['deno/deno.exe.tmp', 'ffmpeg\\ffmpeg.exe.tmp', 'deno.zip.download', 'yt-dlp/yt-dlp.exe', 'helpers.json.tmp', 'other/x.tmp'])
     ).toEqual(['deno/deno.exe.tmp', 'ffmpeg\\ffmpeg.exe.tmp'])
+  })
+})
+
+describe('partial downloads', () => {
+  it('are named after the file they must become, so another version is never resumed into them', () => {
+    expect(partialName('deno', H('a'))).toBe(`deno-${'a'.repeat(16)}.download`)
+    expect(partialName('deno', H('a'))).not.toBe(partialName('deno', H('b')))
+  })
+  it('only the current pins are kept; old versions and yt-dlp update partials go', () => {
+    const current = TOOL_PACKAGES.map((p) => partialName(p.id, p.sha256))
+    const old = partialName('ffmpeg', H('c'))
+    const update = partialName('yt-dlp-update', H('d'))
+    expect(stalePartials([...current, old, update, 'helpers.json'])).toEqual([old, update])
   })
 })

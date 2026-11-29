@@ -17,6 +17,8 @@ import {
   DENO_EXE,
   FFMPEG_DIR,
   leftoverToolFiles,
+  partialName,
+  stalePartials,
   MAX_API_BYTES,
   MAX_SUMS_BYTES,
   normalizeInstalled,
@@ -104,15 +106,24 @@ function writeInstalled(t: InstalledTools): void {
   writeFileAtomic(join(toolsRoot(), INSTALLED), JSON.stringify(t, null, 1))
 }
 
-/** what Settings and the dialog show: installed or not, versions, and the space they take */
-export function toolsInfo(): { installed: boolean; versions: Record<string, string>; bytes: number } {
+/** what Settings and the dialog show: installed or not, versions, the room they take (partial downloads too) and
+ *  how much the next download fetches first */
+export function toolsInfo(): { installed: boolean; versions: Record<string, string>; bytes: number; toFetch: number } {
   const t = readInstalled()
-  const files = packages().flatMap((p) => p.files.map((f) => f.dest))
-  const installed = packagesNeeded(t, packages()).length === 0
+  const pkgs = packages()
+  const needed = packagesNeeded(t, pkgs)
+  const files = pkgs.flatMap((p) => p.files.map((f) => f.dest))
+  let partial = 0
+  try {
+    for (const n of readdirSync(toolsRoot())) if (n.endsWith('.download')) partial += statSync(join(toolsRoot(), n)).size
+  } catch {
+    /* no tools folder yet */
+  }
   return {
-    installed,
+    installed: needed.length === 0,
     versions: { ...t.versions },
-    bytes: files.reduce((n, f) => n + (t.files[f]?.size ?? 0), 0)
+    bytes: files.reduce((n, f) => n + (t.files[f]?.size ?? 0), 0) + partial,
+    toFetch: needed.reduce((n, p) => n + p.size, 0)
   }
 }
 
@@ -163,6 +174,7 @@ function toolsCode(e: unknown): YtErrorCode {
   if (e instanceof DownloadError) {
     if (e.code === 'canceled') return 'canceled'
     if (e.code === 'no-space') return 'no-space'
+    if (e.code === 'blocked') return 'blocked'
     if (e.code === 'offline' || e.code === 'stalled') return 'offline'
     return 'checksum' // the wrong file, size or place: only an app update (a new pin) fixes it
   }
@@ -172,9 +184,6 @@ function toolsCode(e: unknown): YtErrorCode {
   if (code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') return 'blocked'
   return 'failed'
 }
-
-/** what fetching the missing tools will download, in bytes (0 = nothing to fetch) */
-export const toolsToFetch = (): number => packagesNeeded(readInstalled(), packages()).reduce((n, p) => n + p.size, 0)
 
 async function enoughRoomFor(bytes: number): Promise<boolean> {
   try {
@@ -216,7 +225,7 @@ export async function installTools(signal: AbortSignal, onProgress: (bytes: numb
   let done = 0
   try {
     for (const p of needed) {
-      const dl = join(toolsRoot(), `${p.id}.download`)
+      const dl = join(toolsRoot(), partialName(p.id, p.sha256))
       await fetchPackage(p, dl, signal, (n) => onProgress(done + n, total))
       if (p.zip) {
         const zip = await ZipReader.open(dl)
@@ -287,7 +296,7 @@ export async function updateYtdlp(signal: AbortSignal, force: boolean): Promise<
     }
     const cmp = have ? compareYtdlpVersions(release.version, have) : 1
     if (cmp === null || cmp <= 0) return 'current'
-    const dl = join(toolsRoot(), 'yt-dlp-update.download')
+    const dl = join(toolsRoot(), partialName('yt-dlp-update', release.exe.sha256))
     await downloadFile({ url: release.exe.url, dest: dl, size: release.exe.size, sha256: release.exe.sha256, signal, testOrigin: testOrigin() })
     mkdirSync(dirname(ytdlpPath()), { recursive: true })
     renameSyncWithRetry(dl, ytdlpPath())
@@ -309,8 +318,8 @@ export async function updateYtdlp(signal: AbortSignal, force: boolean): Promise<
 
 /** Settings → "Remove tools": the whole tools folder (the caller makes sure nothing is running) */
 export function removeTools(): void {
+  verified = false // first: if removing fails halfway, the next download checks (and fetches) the tools again
   rmSync(toolsRoot(), { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
-  verified = false
   log.info('youtube tools: removed')
 }
 
@@ -345,6 +354,9 @@ export function sweepTools(): void {
       }
     }
     for (const n of leftoverToolFiles(names)) rmSync(toolPath(n), { force: true })
+    // partial downloads of another version than this app pins (an update since): never resumed, so never needed
+    const partials = readdirSync(base).filter((n) => n.endsWith('.download'))
+    for (const n of stalePartials(partials, packages())) rmSync(join(base, n), { force: true })
   } catch (e) {
     log.warn('youtube tools: tidy-up failed:', loggableError(e))
   }

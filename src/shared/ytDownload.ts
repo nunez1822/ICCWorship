@@ -398,7 +398,10 @@ export function runOutcome(r: RunReport, mode: YtMode, purpose: YtPurpose): { ok
 export type YtPhase = 'tools' | 'update' | 'download' | 'finish'
 
 export interface YtJob {
+  /** 'tools' with no `total` yet: checking the installed tools (hashing them, once a session) */
   phase: YtPhase
+  /** this download had to fetch tools first (then the download is "step 2 of 2") */
+  fetchedTools?: boolean
   mode: YtMode
   purpose: YtPurpose
   /** the video's title, as soon as yt-dlp reports it (shown as text, never as HTML) */
@@ -417,7 +420,9 @@ export type YtLast =
 
 /** what the page shows: sent as a whole on every change (youtube:progress) and on request (youtube:status) */
 export interface YtStatus {
-  tools: { installed: boolean; versions: Record<string, string>; bytes: number }
+  /** installed: all of them, as this app version pins them; bytes: on disk (partial downloads included); toFetch: what
+   *  the next download will fetch first, in bytes */
+  tools: { installed: boolean; versions: Record<string, string>; bytes: number; toFetch: number }
   /** the data opened read-only (a newer version's data, a write-protected stick): downloads are refused */
   readOnly: boolean
   /** a service may be running (see live.serviceRunning): the dialog asks before downloading */

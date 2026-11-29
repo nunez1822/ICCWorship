@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Song, VoicePreset } from '@shared/types'
 import type { StereoCheck } from '@shared/vocalRemoval'
 import { songName } from '@shared/slides'
-import { useApp, isReadOnlyError, refuseWhileReadOnly, toastError } from '../../store'
+import { useApp, isReadOnlyError, refuseWhileReadOnly, toastError, youtubeDialogs } from '../../store'
 import { songEdited } from '../../liveControl'
 import { Modal, Seg, confirmDel } from '../../../components/ui'
 import { AUDIO_EXT, fileName, releaseAudio, toMediaUrl } from '../../../lib/media'
@@ -20,7 +20,7 @@ export function BackingTrackCard({ song }: { song: Song }) {
   const { t } = useTranslation()
   const s = useApp()
   // "Use as a song's backing track…" (Media page): open the track window at once, with that music loaded
-  const [handed] = useState(() => (s.focus?.page === 'songs' && s.focus.id === song.id ? s.focus.track : undefined))
+  const [handed, setHanded] = useState(() => (s.focus?.page === 'songs' && s.focus.id === song.id ? s.focus.track : undefined))
   const [adding, setAdding] = useState(!!handed && !s.dataStatus?.readOnly)
   const [timing, setTiming] = useState<null | 'record' | 'edit'>(null)
   useEffect(() => {
@@ -119,7 +119,16 @@ export function BackingTrackCard({ song }: { song: Song }) {
           </>
         )}
       </div>
-      {adding && <AddTrackModal song={song} initialSource={handed} onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddTrackModal
+          song={song}
+          initialSource={handed}
+          onClose={() => {
+            setAdding(false)
+            setHanded(undefined) // only for the first opening: Replace… later starts empty
+          }}
+        />
+      )}
       {timing && track && <TimingModal song={song} edit={timing === 'edit'} onClose={() => setTiming(null)} />}
     </>
   )
@@ -201,6 +210,23 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     setMode('choose')
     setSource(src)
   }
+
+  // music downloaded for this window (its YouTube dialog may have been closed while it ran): take it on
+  const openedAt = useRef(Date.now())
+  const ytLast = s.youtube?.last
+  useEffect(() => {
+    youtubeDialogs.trackWindows++
+    return () => {
+      youtubeDialogs.trackWindows--
+    }
+  }, [])
+  useEffect(() => {
+    if (!ytLast?.ok || ytLast.purpose !== 'track' || ytLast.at < openedAt.current || phase.kind === 'working') return
+    openedAt.current = ytLast.at + 1
+    setYoutube(false)
+    pick({ url: toMediaUrl(ytLast.path), name: ytLast.title })
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- on a new download only
+  }, [ytLast])
 
   const choose = async () => {
     const [p] = await window.api.files.open({ filters: [{ name: t('track.source'), extensions: AUDIO_EXT }] })
@@ -355,7 +381,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
             )}
           </div>
           {source && <div className="small">🎧 {source.name}</div>}
-          {fromYouTube && mode === 'choose' && <div className="small muted">ℹ {t('track.youtubeVoice')}</div>}
+          {fromYouTube && mode === 'choose' && <div className="small muted">ℹ {t('track.youtubeVoice', { button: t('track.removeVoice') })}</div>}
         </div>
 
         {source && !working && mode === 'choose' && (

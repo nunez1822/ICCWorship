@@ -853,7 +853,7 @@
     },
     "timingOld": "⚠ This song's recorded timing no longer fits its slides (the song was changed): advance by hand, or record the timing again.",
     "fromYouTube": "▶️ From a YouTube link",
-    "youtubeVoice": "This recording probably has singing. Choose “No — remove the voice” if you want only the music."
+    "youtubeVoice": "This recording probably has singing. Choose “{{button}}” if you want only the music."
   },
   "timing": {
     "title": "Record timing",
@@ -967,6 +967,7 @@
       "channel": "This link is a channel. Open the song you want and copy its link."
     },
     "droppedList": "Only this song is downloaded, not the whole list.",
+    "chooseMode": "Now choose: the video, or only the music.",
     "modeVideo": "🎬 Show the video",
     "modeVideoHelp": "It already has the lyrics on it",
     "modeAudio": "🎵 Music only",
@@ -975,11 +976,14 @@
     "permission": "Only download songs you have permission to use (for example, when the artist allows it).",
     "internet": "Needs the internet. Do it before the service, not during it.",
     "firstTime": "The first time, ICCWorship downloads some free tools (about {{mb}} MB: 5 to 20 minutes on slow Wi-Fi). Only once.",
+    "toolsUpdate": "ICCWorship first downloads an update of its free tools (about {{mb}} MB).",
     "download": "Download",
     "step": {
-      "tools": "Step 1 of 2: getting ready (first time only) — {{done}} of {{total}} MB",
+      "check": "Getting ready…",
+      "tools": "Step 1 of 2: getting the tools ready — {{done}} of {{total}} MB",
       "update": "Checking the download tool is up to date…",
       "download": "Step 2 of 2: downloading…",
+      "downloadOnly": "Downloading…",
       "finish": "Finishing…"
     },
     "etaMin_one": "about {{count}} min left",
@@ -994,6 +998,7 @@
     "noSongs": "No songs yet: add the song (with its lyrics) in Songs first.",
     "already": "This one is already in your library: “{{name}}”.",
     "showIt": "Show it",
+    "useThis": "Use this one",
     "downloadAgain": "Download again",
     "duringService": "A service may be running. Downloading uses the internet and the computer. Download now anyway?",
     "retry": "Try again",
@@ -1020,9 +1025,10 @@
       "help": "Free tools used to download songs from YouTube (yt-dlp, Deno and ffmpeg). They are fetched the first time you use “From YouTube”.",
       "notInstalled": "Not downloaded yet.",
       "installed": "Downloaded: {{mb}} MB · yt-dlp {{ytdlp}} · Deno {{deno}} · ffmpeg {{ffmpeg}}",
-      "outOfDate": "Downloaded: {{mb}} MB. Some will be updated the next time you use “From YouTube”.",
+      "outOfDate": "Downloaded: {{mb}} MB. The rest is downloaded the next time you use “From YouTube”.",
       "update": "Update tools",
       "updated": "The download tool was updated ({{version}}).",
+      "updateFailed": "The tools couldn't be updated. Check the internet and try again.",
       "current": "The download tool is up to date ({{version}}).",
       "remove": "Remove tools",
       "confirmRemove": "Remove the YouTube tools? They are downloaded again the next time you use “From YouTube”.",

@@ -82,7 +82,7 @@ let abort: AbortController | null = null
 
 /* ------------------------------------------------ status ------------------------------------------------ */
 
-let tools = { installed: false, versions: {} as Record<string, string>, bytes: 0 }
+let tools = { installed: false, versions: {} as Record<string, string>, bytes: 0, toFetch: 0 }
 let toolsRead = false
 function refreshTools(): void {
   try {
@@ -235,6 +235,11 @@ async function runOnce(a: StartArgs, signal: AbortSignal): Promise<RunResult> {
     publish()
   }
 
+  // Cancel pressed while the space was being checked: don't start at all
+  if (signal.aborted) {
+    report.canceled = true
+    return done()
+  }
   await new Promise<void>((finished) => {
     let c: ChildProcess
     try {
@@ -274,6 +279,7 @@ async function runOnce(a: StartArgs, signal: AbortSignal): Promise<RunResult> {
       killTree(c.pid)
     }
     signal.addEventListener('abort', onAbort)
+    if (signal.aborted) onAbort() // canceled in the moment it took to start
     c.on('error', (e) => {
       // couldn't start: missing, quarantined by antivirus, blocked by Smart App Control
       log.warn('youtube: the download tool did not start:', loggableError(e))
@@ -337,6 +343,7 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     if (!TEST_YTDLP || TEST_TOOLS) {
       if (!(await verifyTools())) {
         job.phase = 'tools'
+        job.fetchedTools = true
         publish(true)
         await installTools(signal, (bytes, total) => {
           if (!job) return

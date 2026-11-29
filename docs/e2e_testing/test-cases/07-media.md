@@ -135,7 +135,7 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 **Expected**
 - 1: "✓ YouTube link" under the field. The notes about permission, the internet and the one-time tools download
   (about 190 MB) are shown.
-- 2: "Step 1 of 2: getting ready (first time only) — x of 4 MB" with a moving bar, then "Step 2 of 2:
+- 2: "Step 1 of 2: getting the tools ready — x of 4 MB" with a moving bar, then "Step 2 of 2:
   downloading…" with «Video de prueba – Cuán grande 🎵» · 0:30, then "Finishing…". The dialog closes, toast
   "Added: “Video de prueba – Cuán grande 🎵”", the card is selected and has a thumbnail.
 - `.e2e-data/media/` holds a new `<id>.mp4`; the item's source is `https://www.youtube.com/watch?v=aB3_dE-5gH7`.
@@ -146,7 +146,8 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 1. Media → **▶️ From YouTube**, paste `https://youtu.be/mUs1c_0nly0`, choose **🎵 Music only**, **Download**.
 **Expected**
 - The tip about searching for "instrumental" shows when Music only is chosen.
-- No "Step 1 of 2" when the tools are already there (they are downloaded once).
+- The tools are already there: after a short "Getting ready…" (their check, once a session) it says
+  "Downloading…" — no "Step 1 of 2" / "Step 2 of 2".
 - An 🎧 card is added; the toast has **🎵 Use as a song's backing track…**.
 
 ### TC-MED-16 · A link inside other text, or with a playlist  `P2`
@@ -163,7 +164,8 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 1. Start a download (any normal id). During "Step 1 of 2", press **Cancel**.
 2. Start it again.
 **Expected**
-- 1: the bar stops; no error message (canceled). `.e2e-data/.userdata/tools/` keeps a `*.download` file.
+- 1: the bar stops; no error message (canceled). `.e2e-data/.userdata/tools/` keeps a `<tool>-<hash>.download` file.
+- The dialog's note now says ICCWorship first downloads an update of its tools, with the size still to fetch.
 - 2: "Step 1 of 2" continues from where it stopped (the MB count doesn't start at 0) and the download completes.
 
 ### TC-MED-18 · Cancel during the download leaves nothing behind  `P1`
@@ -181,7 +183,10 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 2. Watch the Media page header, then click the **⏳ YouTube nn%** pill.
 **Expected**
 - The download continues; the pill shows the percentage. Clicking it reopens the dialog with the progress.
-- When it finishes: toast "Added: …" and the card appears.
+- When it finishes: the reopened dialog closes, toast "Added: …" and the card appears.
+- Same with `https://youtu.be/offline0000` (fails at once: start it, close, reopen from the pill if you are quick, or
+  keep it open): the dialog that follows the download shows the error; with no dialog open, the error is a toast.
+  A failure is never silent.
 
 ### TC-MED-20 · Video unavailable  `P2`
 **Steps**
@@ -227,6 +232,7 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 1. Put a song live. Media → **▶️ From YouTube** → paste a normal link → **Download**.
 **Expected**
 - A question: "A service may be running… Download now anyway?". Cancel → nothing starts; OK → it downloads.
+- It is asked even when the dialog was opened before the song went live (the dialog asks main at that moment).
 
 ### TC-MED-27 · Read-only data refuses at once  `P2`
 **Pre:** data opened read-only, as in TC-BAK-08 (a `meta.json` from a newer version).

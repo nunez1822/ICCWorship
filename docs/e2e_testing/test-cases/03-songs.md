@@ -235,7 +235,7 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
 - 2: after the download, the YouTube dialog closes and the backing track window shows
   🎧 «Canto de prueba – Él vive 🙌» with "This recording probably has singing. Choose “No — remove the voice” if you
   want only the music."
-- 3: "Backing track saved"; the song's track plays (stereo file, so **No — remove the voice** is also available).
+- 3: "🎵 Backing track ready."; the song's track plays (stereo file, so **No — remove the voice** is also available).
 - The music is also in Media → Audio.
 
 ### TC-SONG-23 · "Use as a song's backing track…" from the Media page  `P2`

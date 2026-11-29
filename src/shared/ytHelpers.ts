@@ -228,3 +228,15 @@ export function packagesNeeded(installed: InstalledTools, pkgs: readonly ToolPac
 export function leftoverToolFiles(names: readonly string[]): string[] {
   return names.filter((n) => /^(yt-dlp|deno|ffmpeg)\/[^/]+\.tmp$/i.test(n.replace(/\\/g, '/')))
 }
+
+/**
+ * The partial download of one file: named after what it must become (its SHA-256), so a download stopped for one
+ * version is never resumed into another's bytes (an app update pinned a new one, or yt-dlp released again).
+ */
+export const partialName = (id: string, sha256: string): string => `${id}-${sha256.slice(0, 16)}.download`
+
+/** partial downloads no pinned package will resume (and every yt-dlp update partial: the next one may differ) */
+export function stalePartials(names: readonly string[], pkgs: readonly ToolPackage[] = TOOL_PACKAGES): string[] {
+  const wanted = new Set(pkgs.map((p) => partialName(p.id, p.sha256)))
+  return names.filter((n) => n.endsWith('.download') && !wanted.has(n))
+}

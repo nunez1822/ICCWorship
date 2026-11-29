@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MediaItem } from '@shared/types'
 import { canonicalUrl, extractYouTubeLink, type YtErrorCode, type YtJob, type YtMode, type YtPurpose } from '@shared/ytDownload'
-import { downloadBytes, TOOL_PACKAGES } from '@shared/ytHelpers'
 import { refuseWhileReadOnly, useApp, youtubeDialogs, youtubeErrorText } from '../../store'
 import { Modal } from '../../../components/ui'
 
@@ -16,7 +15,8 @@ const RETRY: YtErrorCode[] = ['offline', 'sign-in', 'failed', 'no-space', 'check
 /**
  * "From YouTube" (ADR 0009): paste a link, choose the video (its lyrics are on it) or only the music, download.
  * Main does the work (src/main/ytDownload.ts) and saves the media item; this only shows it. The window can be closed
- * while it runs: the download carries on, and the store announces the outcome.
+ * while it runs: the download carries on, and the store announces the outcome. Opened again while one runs (the
+ * page's pill), it follows that download and shows how it ended, like the window that started it.
  *
  * `lockMode="audio"` + `purpose="track"`: opened from a song's backing track window, which takes the music on
  * (`onDone`) as soon as it is in the library.
@@ -30,12 +30,15 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
   const [error, setError] = useState<YtErrorCode | null>(null)
   const [starting, setStarting] = useState(false)
   const mounted = useRef(true)
+  /** this window saw a download running: it shows how that one ends (and the store doesn't toast it) */
+  const watching = useRef(false)
+  const openedAt = useRef(Date.now())
   useEffect(() => {
     mounted.current = true
-    youtubeDialogs.open++
     return () => {
       mounted.current = false
-      youtubeDialogs.open--
+      if (watching.current) youtubeDialogs.watching--
+      watching.current = false
     }
   }, [])
 
@@ -44,7 +47,14 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
   const busy = starting || !!job
   const kind = mode === 'video' ? 'video' : 'audio'
   const existing = parsed.ok && mode ? s.media.find((m) => m.source === canonicalUrl(parsed.id) && m.kind === kind) : undefined
-  const toolsMissing = !s.youtube?.tools.installed
+  const tools = s.youtube?.tools
+
+  useEffect(() => {
+    if (job && !watching.current) {
+      watching.current = true
+      youtubeDialogs.watching++
+    }
+  }, [job])
 
   const finished = (item: MediaItem | undefined) => {
     if (!mounted.current) return
@@ -52,19 +62,40 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
     else p.onClose()
   }
 
+  // how the download this window watched ended (also one started before it opened, from the page's pill)
+  const last = s.youtube?.last
+  useEffect(() => {
+    if (!last || job || !watching.current || last.at < openedAt.current) return
+    openedAt.current = last.at + 1 // once
+    if (!last.ok) {
+      if (last.code !== 'canceled') setError(last.code)
+      return
+    }
+    void useApp
+      .getState()
+      .reload('media')
+      .then(() => finished(useApp.getState().media.find((m) => m.id === last.mediaId)))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- on a new outcome only
+  }, [last, job])
+
   const start = async (again = false) => {
     if (!parsed.ok || !mode || busy) return
     if (refuseWhileReadOnly()) return
     if (existing && !again) return
-    if (s.youtube?.serviceRunning && !window.confirm(t('youtube.duringService'))) return
     setError(null)
     setStarting(true)
     try {
+      // asked now, not from the last status: something may have gone live since this window opened
+      const now = await window.api.youtube.status()
+      if (now.serviceRunning && !window.confirm(t('youtube.duringService'))) return
+      if (!watching.current) {
+        watching.current = true // (a download that fails at once may never be seen running)
+        youtubeDialogs.watching++
+      }
+      openedAt.current = Math.min(openedAt.current, Date.now())
       const r = await window.api.youtube.start({ link, mode, purpose })
-      if (r.ok) {
-        await useApp.getState().reload('media')
-        finished(useApp.getState().media.find((m) => m.id === r.mediaId))
-      } else if (r.code !== 'canceled' && mounted.current) setError(r.code)
+      // a download that ran is followed above (youtube:progress); these never started one
+      if (!r.ok && (r.code === 'bad-link' || r.code === 'busy' || r.code === 'read-only') && mounted.current) setError(r.code)
     } catch {
       if (mounted.current) setError('failed')
     } finally {
@@ -125,6 +156,7 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
             <span className="small" style={{ color: 'var(--ok)' }}>
               {t('youtube.linkOk')}
               {parsed.droppedList && <span className="muted"> · {t('youtube.droppedList')}</span>}
+              {!mode && <span style={{ color: 'var(--text)' }}> · {t('youtube.chooseMode')}</span>}
             </span>
           ) : (
             parsed.reason !== 'empty' && (
@@ -166,7 +198,9 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
         <div className="small muted col" style={{ gap: 4 }}>
           <span>⚖️ {t('youtube.permission')}</span>
           <span>🌐 {t('youtube.internet')}</span>
-          {toolsMissing && !job && <span>🧰 {t('youtube.firstTime', { mb: Math.round(downloadBytes(TOOL_PACKAGES) / 1e7) * 10 })}</span>}
+          {!!tools?.toFetch && !job && (
+            <span>🧰 {t(tools.bytes ? 'youtube.toolsUpdate' : 'youtube.firstTime', { mb: Math.max(1, Math.round(tools.toFetch / 1e7) * 10) })}</span>
+          )}
         </div>
 
         {showExisting && (
@@ -181,7 +215,7 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
                   p.onClose()
                 }}
               >
-                {t('youtube.showIt')}
+                {t(p.onDone ? 'youtube.useThis' : 'youtube.showIt')}
               </button>
               <button className="btn" onClick={() => void start(true)}>
                 ⬇ {t('youtube.downloadAgain')}
@@ -220,7 +254,14 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
 export function Progress({ job }: { job: YtJob }) {
   const { t } = useTranslation()
   const pct = job.fraction !== undefined ? Math.round(job.fraction * 100) : undefined
-  const label = job.phase === 'tools' ? t('youtube.step.tools', { done: mb(job.bytes), total: mb(job.total) }) : t(`youtube.step.${job.phase}`)
+  const label =
+    job.phase === 'tools'
+      ? job.total
+        ? t('youtube.step.tools', { done: mb(job.bytes), total: mb(job.total) })
+        : t('youtube.step.check') // checking the installed tools (once a session)
+      : job.phase === 'download' && !job.fetchedTools
+        ? t('youtube.step.downloadOnly') // no "step 2 of 2" when there was no step 1
+        : t(`youtube.step.${job.phase}`)
   const eta =
     job.phase === 'download' && job.eta !== undefined ? (job.eta < 60 ? t('youtube.etaSoon') : t('youtube.etaMin', { count: Math.round(job.eta / 60) })) : ''
   return (

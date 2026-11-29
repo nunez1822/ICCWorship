@@ -4,11 +4,11 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'node:fs'
-import { rename, statfs } from 'node:fs/promises'
+import { statfs } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { isLibraryFileName, libraryFileName, libraryFileToDelete, MEDIA_DIR, themesWithoutBackground } from '@shared/mediaLibrary'
 import type { MediaItem, Presentation, ServicePlan, Theme } from '@shared/types'
-import { copyFileAtomic } from './atomicWrite'
+import { copyFileAtomic, renameWithRetry } from './atomicWrite'
 import { notify } from './appState'
 import { afterBackups } from './backup'
 import { assertWritable, db, getSettings } from './db'
@@ -100,7 +100,8 @@ export async function moveIntoLibrary(src: string): Promise<string> {
   const dest = join(dir, name)
   if (!within(dir, dest)) throw new Error('bad-file')
   try {
-    await rename(src, dest)
+    // (with a few quick tries: antivirus often scans a file the moment it was written)
+    await renameWithRetry(src, dest)
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
     // another drive (data on a USB stick or a second disk): a real copy, so it needs the room

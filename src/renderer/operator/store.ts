@@ -155,8 +155,14 @@ export const useApp = create<AppState>((set, get) => ({
       listening = true
       api.live.onState((s) => set({ live: s }))
       api.youtube.onProgress((y) => {
-        set({ youtube: y })
+        // only what the page shows (progress comes 4 times a second; every page re-renders on a change)
+        if (youtubeShown(y) !== youtubeShown(get().youtube)) set({ youtube: y })
         youtubeEnded(y.job ? null : y.last)
+      })
+      // asked again now that the listener is there: a download that ended in between is not missed
+      void api.youtube.status().then((y) => {
+        set({ youtube: y })
+        if (!y.job) youtubeEnded(y.last)
       })
       api.live.onProgress((p) => {
         const wasError = get().progress?.error
@@ -215,8 +221,6 @@ export const useApp = create<AppState>((set, get) => ({
     }
     // data written by a newer ICCWorship: shown as a banner (App)
     set({ dataStatus: await api.app.dataStatus() })
-    // a YouTube download that ended while this window was reloading or restarting: finish it here
-    if (!youtube.job) youtubeEnded(youtube.last)
     // this window was restarted after a crash or a freeze: what the operator has to know
     for (const n of await api.app.notices()) {
       if (n === 'portableFallback') get().toast(i18n.t('data.portableFallback'), 'err', 30_000)
@@ -388,15 +392,33 @@ export async function installUpdate(toast: AppState['toast']): Promise<void> {
 
 /* ------------------------------ songs from a YouTube link ------------------------------ */
 
-/** the YouTube dialogs open now: they show the outcome themselves (no toast then, except "Added") */
-export const youtubeDialogs = { open: 0 }
+/**
+ * watching: YouTube dialogs following a download — they show how it ends (no error toast then). trackWindows: backing
+ * track windows open — they take finished music on themselves (no "use as a backing track" offer then).
+ */
+export const youtubeDialogs = { watching: 0, trackWindows: 0 }
+
+/** what of the YouTube status is on screen (to skip updates that change nothing visible) */
+function youtubeShown(y: YtStatus | null): string {
+  if (!y) return ''
+  const j = y.job
+  return JSON.stringify([
+    y.tools,
+    y.readOnly,
+    y.serviceRunning,
+    y.last?.at,
+    j && [j.phase, j.title, j.duration, j.fetchedTools, Math.round((j.fraction ?? -1) * 100), Math.round((j.bytes ?? 0) / 1e6), Math.round((j.eta ?? -60) / 60)]
+  ])
+}
 
 const YT_DONE_KEY = 'youtubeHandledAt'
+/** the last download announced (also kept in sessionStorage, so a reloaded window doesn't announce it again) */
+let ytHandled = 0
 function handledAt(): number {
   try {
-    return Number(sessionStorage.getItem(YT_DONE_KEY)) || 0
+    return Math.max(ytHandled, Number(sessionStorage.getItem(YT_DONE_KEY)) || 0)
   } catch {
-    return 0
+    return ytHandled
   }
 }
 
@@ -413,14 +435,15 @@ export function youtubeErrorText(code: string, purpose: 'library' | 'track' = 'l
  */
 function youtubeEnded(last: YtLast | null): void {
   if (!last || last.at <= handledAt() || Date.now() - last.at > 10 * 60_000) return
+  ytHandled = last.at
   try {
     sessionStorage.setItem(YT_DONE_KEY, String(last.at))
   } catch {
-    // storage blocked: it may be announced again after a reload, which is harmless
+    // storage blocked: kept for this page only (a reload may announce it once more)
   }
   const { toast } = useApp.getState()
   if (!last.ok) {
-    if (youtubeDialogs.open === 0 && last.code !== 'canceled') toast(youtubeErrorText(last.code, last.purpose), 'err', 15_000)
+    if (youtubeDialogs.watching === 0 && last.code !== 'canceled') toast(youtubeErrorText(last.code, last.purpose), 'err', 15_000)
     return
   }
   void (async () => {
@@ -440,8 +463,8 @@ function youtubeEnded(last: YtLast | null): void {
       i18n.t('youtube.added', { title: last.title }),
       'ok',
       10_000,
-      // music: on to a song's backing track (asked for when it came from the backing track window, which is gone)
-      last.mode === 'audio' && (last.purpose === 'library' || youtubeDialogs.open === 0)
+      // music: on to a song's backing track (unless a backing track window is open: it takes the music itself)
+      last.mode === 'audio' && youtubeDialogs.trackWindows === 0
         ? { label: i18n.t('youtube.useAsTrack'), run: () => useApp.setState({ page: 'media', focus: { page: 'media', id: last.mediaId, pickSong: true } }) }
         : undefined
     )

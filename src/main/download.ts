@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, statSync, unlinkSync } from 'node:fs'
 import { isAllowedDownloadUrl } from '@shared/ytHelpers'
 
-export type DownloadErrorCode = 'offline' | 'checksum' | 'too-large' | 'refused' | 'stalled' | 'canceled' | 'no-space'
+export type DownloadErrorCode = 'offline' | 'checksum' | 'too-large' | 'refused' | 'stalled' | 'canceled' | 'no-space' | 'blocked'
 
 /** a failed download, as a short code (the URL and server answers never go in a message or a log) */
 export class DownloadError extends Error {
@@ -33,10 +33,11 @@ interface Opened {
   close: () => void
 }
 
-/** the network error of a request, as one of our codes */
+/** a network or file error, as one of our codes (a full disk, or a file antivirus holds, is not "no internet") */
 function netCode(e: unknown): DownloadErrorCode {
   const code = (e as { code?: unknown } | null)?.code
   if (code === 'ENOSPC') return 'no-space'
+  if (code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') return 'blocked'
   return 'offline'
 }
 
@@ -237,12 +238,17 @@ export async function downloadFile(opts: {
         writeError
       ])
     } catch (e) {
+      o.close() // a write error ends the transfer too (nothing would take the rest)
       out.destroy()
       // more than the file should be: what was written can't be trusted
       if (e instanceof DownloadError && e.code === 'too-large') remove(dest)
       throw e
     }
-    await Promise.race([new Promise<void>((r) => out.end(r)), writeError])
+    // the last writes can still fail (a full disk): that is the error, not a wrong file — what is there stays for resuming
+    await Promise.race([
+      new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(new DownloadError(netCode(e))) : resolve()))),
+      writeError
+    ])
     if (n !== size) throw new DownloadError('offline')
   }
   if ((await sha256File(dest)) !== sha256) {
