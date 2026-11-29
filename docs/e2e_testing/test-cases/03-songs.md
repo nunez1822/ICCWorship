@@ -277,3 +277,13 @@ stereo audio file to choose (a few minutes, so removing the voice takes a while)
   choose it under “— or from the media library —”." The work in progress keeps its own file.
 - 3: the window never swaps to the downloaded music by itself afterwards (also not when another YouTube download or
   Settings → **🔄 Update tools** runs later); the music is in the "— or from the media library —" list.
+
+### TC-SONG-26 · "Remove the voice" on a live recording  `P2` (manual)
+**Pre:** a live worship recording in stereo (a congregation singing, a lot of reverb), downloaded as music only.
+**Steps**
+1. The song → **＋ Add backing track…** → choose it → **No — remove the voice** → **More** → **▶ Listen to a
+   20-second sample**, switching **Original ⇄ Without voice** while the lead voice sings.
+**Expected**
+- "Without voice" makes the lead voice clearly quieter (roughly half as loud), not just slightly different; the
+  instruments, the reverb and the stereo width stay. (Fully gone is not expected on a live recording: the part of the
+  voice in the reverb and the congregation stay.) Normal takes out less, Less less still.

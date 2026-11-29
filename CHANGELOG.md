@@ -14,6 +14,12 @@ All notable changes to ICCWorship are documented here. The format is based on
   YouTube tools shows or removes them, and uninstalling ICCWorship removes them too. Only download songs you have
   permission to use.
 
+### Changed
+- **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording
+  (lots of reverb and a singing congregation around it) almost untouched; it now finds the centered voice under the
+  reverb and takes out several times more of it (about half its loudness on such a recording with More; studio
+  mixes much more). The reverb and the stereo width stay.
+
 ## [1.1.0] - 2026-11-27
 
 ### Security

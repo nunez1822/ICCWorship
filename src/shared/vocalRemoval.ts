@@ -1,24 +1,30 @@
 /**
- * "Remove the voice" — classic center-channel removal, no AI (unit tested in tests/vocalRemoval.test.ts).
+ * "Remove the voice" — center-channel removal, no AI (unit tested in tests/vocalRemoval.test.ts).
  *
  * In most mixes the lead voice is panned dead center: it is the same in the left and right channel. This takes out
- * what is the same in both channels, but only inside a frequency band (so bass and kick drum, also centered, stay)
- * and gently (a soft mask, smoothed over time and frequency, so it doesn't warble). It is the idea behind Audacity's
- * "Vocal Reduction" and Adobe Audition's "Center Channel Extractor":
+ * what the two channels share and is centered, but only inside a frequency band (so bass and kick drum, also
+ * centered, stay) and gently (a soft mask, smoothed over time and frequency, so it doesn't warble). It is the idea
+ * behind Adobe Audition's "Center Channel Extractor", with a primary/ambient model of the mix so that it also works on
+ * live recordings (a voice under as much reverb and crowd as there is voice):
  *
  * - STFT: 4096-point frames (~85 ms at 48 kHz), hop 1024, periodic Hann on analysis and synthesis (weighted
  *   overlap-add; the squared windows sum to 1.5 at this hop). Processed IN PLACE, frame by frame: a 10-minute song
  *   needs no second copy.
- * - Per bin, how centered is it? sim = 2·Re(Φ_LR) / (Φ_LL + Φ_RR), from recursively averaged auto/cross spectra
- *   (λ = 0.7 per hop, ±1 bin). 1 = identical in both channels; it already includes level differences
- *   (R = g·L gives 2g/(1+g²)); anti-phase content (stereo wideners) gives ≤ 0 and is kept.
- * - Mask m = clamp(1 − (1 − sim)/width)^p · strength, smoothed over time, inside [lowHz, highHz] with ⅓-octave fades.
- *   `strength` is how much of a perfectly centered sound goes: 0.95 leaves −26 dB of it (sounds more natural than 0).
- * - The center estimate C = m · min(|L|,|R|) · M/|M| (M = (L+R)/2) is taken out of both channels: off-center sounds
- *   keep their stereo, and the mono sum (many church PAs are mono) is not emptied.
+ * - Per bin, recursively averaged auto/cross spectra (λ = 0.85 per hop, ±2 bins). Model: L = a·S + Nl, R = b·S + Nr,
+ *   S the part both channels share, Nl/Nr unrelated left and right (reverb, crowd, wide pads), equally loud. Then
+ *   Φ_LR = ab·P and Φ_LL − Φ_RR = (a² − b²)·P, so the shared part's pan a/b follows from (Φ_LL − Φ_RR)/Φ_LR whatever
+ *   the reverb, and so does its share of the mid |M|² (M = (L+R)/2). (The older "how alike are L and R" measure,
+ *   2·Re Φ_LR/(Φ_LL + Φ_RR), drops to 0.5 under equal reverb, and the voice of a live recording was left alone.)
+ * - Mask m = clamp(pan weight × share)^p · strength, smoothed over time, inside [lowHz, highHz] with ⅓-octave fades.
+ *   The pan weight is 1 within ±3 dB of the center (the estimate is noisy) and 0 at `pan` (a −9 dB sound is kept).
+ *   Anti-phase content (stereo wideners, Φ_LR ≤ 0) and unrelated left/right sound are kept. `strength` is how much
+ *   of a perfectly centered sound goes: 0.95 leaves −26 dB of it (sounds more natural than 0).
+ * - The center estimate C = m · M (the shared part's Wiener estimate in the mid) is taken out of both channels:
+ *   off-center sounds keep their stereo, and the mono sum (many church PAs are mono) is not emptied.
  *
- * Honest limits: backing vocals, reverb and wide voices stay; so do other centered instruments in the band (snare,
- * mono keys or guitar). A mono file can't be done (everything is "center").
+ * Honest limits: backing vocals spread wide and the part of the voice that is in the reverb stay (a live recording
+ * loses roughly half of its voice, a studio mix much more); so do other centered instruments in the band (snare, mono
+ * keys or guitar). A mono file can't be done (everything is "center").
  */
 import { FFT } from './fft'
 import type { VoicePreset } from './types'
@@ -28,8 +34,8 @@ export const N = 4096
 export const HOP = 1024
 
 export interface VoiceOptions {
-  /** how far from "identical" a bin may be and still count as center (1 − sim) */
-  width: number
+  /** how far off center the shared part may be panned and still count, as |log2(left/right)| (0.5 ≈ 3 dB) */
+  pan: number
   /** mask curve: 2 = only the clearly centered, 0.5 = more aggressive */
   p: 0.5 | 1 | 2
   /** how much of a perfectly centered sound is removed (0..1) */
@@ -39,12 +45,17 @@ export interface VoiceOptions {
 }
 
 export const VOICE_PRESETS: Record<VoicePreset, VoiceOptions> = {
-  less: { width: 0.12, p: 2, strength: 0.85, lowHz: 150, highHz: 8000 },
-  normal: { width: 0.2, p: 1, strength: 0.95, lowHz: 150, highHz: 8000 },
-  more: { width: 0.3, p: 0.5, strength: 1, lowHz: 120, highHz: 10000 }
+  less: { pan: 0.75, p: 2, strength: 0.85, lowHz: 150, highHz: 8000 },
+  normal: { pan: 1, p: 1, strength: 0.95, lowHz: 150, highHz: 8000 },
+  more: { pan: 1.25, p: 0.5, strength: 1, lowHz: 120, highHz: 10000 }
 }
 
-const LAMBDA = 0.7
+const LAMBDA = 0.85
+/** neighbouring bins averaged into each bin's statistics, on each side */
+const SPREAD = 2
+/** within this of the center (|log2(left/right)|, 0.5 ≈ ±3 dB) the shared part counts as fully centered: a voice
+ *  under reverb measures a little off center, the estimate being noisy */
+const PAN_KNEE = 0.5
 const MASK_KEEP = 0.6
 const WINDOW_SUM = 1.5
 
@@ -130,30 +141,34 @@ export function removeCenter(left: Float32Array, right: Float32Array, o: VoiceOp
       eIn += lE + rE
       let raw = 0
       if (band[k] > 0) {
-        const a = k > 0 ? k - 1 : k
-        const b = k < half ? k + 1 : k
-        const sll = pll[a] + pll[k] + pll[b]
-        const srr = prr[a] + prr[k] + prr[b]
-        const slr = plrRe[a] + plrRe[k] + plrRe[b]
-        const total = sll + srr
-        if (total > 1e-12) {
-          const sim = Math.max(0, (2 * slr) / (total + 1e-20))
-          const x = 1 - (1 - sim) / o.width
-          if (x > 0) raw = curve(Math.min(1, x), o.p) * o.strength * band[k]
+        let sll = 0
+        let srr = 0
+        let slr = 0
+        for (let j = Math.max(0, k - SPREAD); j <= Math.min(half, k + SPREAD); j++) {
+          sll += pll[j]
+          srr += prr[j]
+          slr += plrRe[j]
+        }
+        // the part both channels share (primary), apart from what is unrelated left/right (reverb, crowd, wide pads):
+        // L = a·S + Nl, R = b·S + Nr → Φ_LR = ab·P, Φ_LL − Φ_RR = (a² − b²)·P. Its pan a/b and its share of the mid
+        // come from those, so a centered voice under as much reverb still counts as centered.
+        if (slr > 1e-9 * (sll + srr) && sll + srr > 1e-12) {
+          const d = (sll - srr) / slr // = a/b − b/a
+          const pan = (d + Math.sqrt(d * d + 4)) / 2 // a/b
+          const x = (o.pan - Math.abs(Math.log2(pan))) / (o.pan - PAN_KNEE)
+          if (x > 0) {
+            const smm = (sll + srr + 2 * slr) / 4 // |M|², M = (L+R)/2
+            const share = Math.min(1, (((pan + 1) * (pan + 1)) / (4 * pan)) * (slr / smm)) // the primary's part of |M|²
+            raw = curve(Math.min(1, x) * share, o.p) * o.strength * band[k]
+          }
         }
       }
       const m = (mask[k] = MASK_KEEP * mask[k] + (1 - MASK_KEEP) * raw)
       if (m <= 0) continue
-      // C = m · min(|L|,|R|) · M/|M|
-      const mr = (lr[k] + rr[k]) / 2
-      const mi = (li[k] + ri[k]) / 2
-      const mAbs = Math.hypot(mr, mi)
-      const lAbs = Math.sqrt(lE)
-      const rAbs = Math.sqrt(rE)
-      if (mAbs < 1e-6 * (lAbs + rAbs) || mAbs === 0) continue
-      const c = (m * Math.min(lAbs, rAbs)) / mAbs
-      const cr = c * mr
-      const ci = c * mi
+      // C = m · M (the shared part's estimate in the mid). A sound that is only on one side never gets here (its
+      // pan weight is 0), so nothing is pushed into the other channel.
+      const cr = (m * (lr[k] + rr[k])) / 2
+      const ci = (m * (li[k] + ri[k])) / 2
       lr[k] -= cr
       li[k] -= ci
       rr[k] -= cr

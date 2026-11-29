@@ -26,6 +26,22 @@ function level(x: Float32Array, hz: number): number {
   }
   return Math.sqrt(s1 * s1 + s2 * s2 - c * s1 * s2) / (b - a)
 }
+/** noise with only 300–3000 Hz in it (a voice's main band), 65536 samples, the same for the same seed */
+function bandNoise(seed: number): Float32Array {
+  const n = 65536
+  const re = new Float64Array(n)
+  const im = new Float64Array(n)
+  let s = seed
+  for (let i = 0; i < n; i++) re[i] = (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5
+  const fft = new FFT(n)
+  fft.transform(re, im)
+  for (let k = 0; k < n; k++) {
+    const hz = (Math.min(k, n - k) * RATE) / n
+    if (hz < 300 || hz > 3000) re[k] = im[k] = 0
+  }
+  fft.transform(re, im, true)
+  return Float32Array.from(re, (x) => x * 0.5)
+}
 const db = (after: number, before: number) => 20 * Math.log10((after + 1e-12) / (before + 1e-12))
 
 /** run the voice remover on copies; returns the outputs */
@@ -165,6 +181,40 @@ describe('removeCenter: what it takes out and what it leaves', () => {
     for (const preset of ['normal', 'more'] as const) {
       const { L, R } = run(l, r, VOICE_PRESETS[preset])
       expect(10 * Math.log10(energy(L, R) / energy(l, r))).toBeGreaterThan(-3)
+    }
+  })
+
+  it('takes out a centered voice under as much wide reverb (a live recording), and leaves the reverb', () => {
+    // band-limited noise (300–3000 Hz): the "voice" is the same in both channels; the "reverb / crowd" is unrelated
+    // left and right, as loud as the voice in every frequency (unlike a pure tone, which outweighs it in its own bin)
+    const voice = bandNoise(1)
+    const nl = bandNoise(2)
+    const nr = bandNoise(3)
+    const l = mix(voice, nl)
+    const r = mix(voice, nr)
+    /** how much of `part` is left in x (its projection, in dB), over the steady middle */
+    const left = (x: Float32Array, part: Float32Array) => {
+      let xp = 0
+      let pp = 0
+      for (let i = Math.floor(x.length * 0.3); i < Math.floor(x.length * 0.8); i++) {
+        xp += x[i] * part[i]
+        pp += part[i] * part[i]
+      }
+      return 20 * Math.log10(Math.max(1e-6, xp / pp))
+    }
+    /** energy of x without the voice in it, against the reverb's own energy (dB) */
+    const rest = (x: Float32Array, reverb: Float32Array) => {
+      const g = 10 ** (left(x, voice) / 20)
+      const y = Float32Array.from(x, (s, i) => s - g * voice[i])
+      return 10 * Math.log10(energy(y, y) / energy(reverb, reverb))
+    }
+    for (const preset of ['normal', 'more'] as const) {
+      const { L, R } = run(l, r, VOICE_PRESETS[preset])
+      const mid = Float32Array.from(L, (x, i) => (x + R[i]) / 2)
+      expect(left(mid, voice), `${preset}: voice left`).toBeLessThan(preset === 'more' ? -10 : -6)
+      // the reverb stays (unrelated left/right is not "center"): some of it goes with the voice, never most of it
+      expect(rest(L, nl), `${preset}: reverb left`).toBeGreaterThan(-4)
+      expect(rest(R, nr), `${preset}: reverb right`).toBeGreaterThan(-4)
     }
   })
 
