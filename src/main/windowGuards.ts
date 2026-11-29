@@ -11,6 +11,7 @@ import { t } from './i18n'
 import { live } from './live'
 import { log } from './log'
 import { loadPage } from './pages'
+import { stopDownloadsNow } from './ytDownload'
 import { endSession, flushSession, holdsLastRunOffer, lastRunOfferUnseen, offerAgainIfUnanswered, quitKeepingOffer, quittingAfterCrash } from './session'
 
 export type Guarded = 'output' | 'stage'
@@ -227,6 +228,7 @@ export function guardOperator(win: BrowserWindow): void {
   // by Esc during the sermon) the place is offered back.
   win.on('session-end', () => {
     log.info('Windows session ending: saving')
+    stopDownloadsNow()
     db().flush()
     if (live.serviceRunning()) flushSession()
     else if (!lastRunOfferUnseen()) endSession() // (an offer from the last run not shown yet stays for the next start)

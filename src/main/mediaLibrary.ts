@@ -3,8 +3,8 @@
  * copy when its item is deleted and nothing else shows it.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { statfs } from 'node:fs/promises'
+import { createReadStream, mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { rename, statfs } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { isLibraryFileName, libraryFileName, libraryFileToDelete, MEDIA_DIR, themesWithoutBackground } from '@shared/mediaLibrary'
 import type { MediaItem, Presentation, ServicePlan, Theme } from '@shared/types'
@@ -84,6 +84,32 @@ export async function copyIntoLibrary(src: unknown): Promise<CopyResult> {
     log.warn('could not copy a media file into the library:', code || 'error')
     return { ok: false, error: code === 'ENOENT' || code === 'EISDIR' ? 'bad-file' : code === 'ENOSPC' ? 'no-space' : 'failed' }
   }
+}
+
+/**
+ * Move a file main made (a YouTube download, in the tools folder) into media/ → its data-relative path. A rename when
+ * both are on the same drive (no second copy of a 1 GB video, no double space), else a copy that is flushed to the
+ * disk, then the original removed. Only media file types. Throws 'no-space' / the file error.
+ */
+export async function moveIntoLibrary(src: string): Promise<string> {
+  const name = libraryFileName(randomUUID(), src)
+  if (!name) throw new Error('bad-file')
+  assertWritable()
+  const dir = join(dataRoot(), MEDIA_DIR)
+  mkdirSync(dir, { recursive: true })
+  const dest = join(dir, name)
+  if (!within(dir, dest)) throw new Error('bad-file')
+  try {
+    await rename(src, dest)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
+    // another drive (data on a USB stick or a second disk): a real copy, so it needs the room
+    const fs = await statfs(dataRoot())
+    if (fs.bavail * fs.bsize - statSync(src).size < MIN_FREE_BYTES) throw new Error('no-space', { cause: e })
+    await copyFileAtomic(src, dest)
+    rmSync(src, { force: true })
+  }
+  return `${MEDIA_DIR}/${name}`
 }
 
 /**

@@ -420,6 +420,8 @@ export interface YtStatus {
   tools: { installed: boolean; versions: Record<string, string>; bytes: number }
   /** the data opened read-only (a newer version's data, a write-protected stick): downloads are refused */
   readOnly: boolean
+  /** a service may be running (see live.serviceRunning): the dialog asks before downloading */
+  serviceRunning: boolean
   job: YtJob | null
   last: YtLast | null
 }

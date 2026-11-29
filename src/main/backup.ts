@@ -72,6 +72,12 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return run
 }
 
+/** run `fn` with no backup or restore running meanwhile (a YouTube download saving its item while a restore swaps
+ *  media.json would be lost) */
+export function withBackupLock<T>(fn: () => Promise<T>): Promise<T> {
+  return exclusive(fn)
+}
+
 /** run `fn` once no backup or restore is running (deleting a media copy must not pull a file from under a backup) */
 export function afterBackups(fn: () => void): void {
   void exclusive(async () => fn())

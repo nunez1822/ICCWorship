@@ -261,6 +261,8 @@ export async function installTools(signal: AbortSignal, onProgress: (bytes: numb
  * Trusts the yt-dlp project's own releases: see pickYtdlpRelease for what is accepted.
  */
 export async function updateYtdlp(signal: AbortSignal, force: boolean): Promise<'updated' | 'current' | 'skipped'> {
+  // test runs: only the update a test asks for (an outdated tool), never the daily check (results must not depend on it)
+  if (test() && !force) return 'skipped'
   const t = readInstalled()
   const now = Date.now()
   if (!force && t.lastYtdlpCheck && now - t.lastYtdlpCheck < YTDLP_CHECK_EVERY_MS && t.lastYtdlpCheck <= now) return 'skipped'
