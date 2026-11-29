@@ -194,9 +194,6 @@ export function MediaPage() {
             ⏳ {t('youtube.pill', { pct: ytJob.fraction !== undefined ? `${Math.round(ytJob.fraction * 100)}%` : '…' })}
           </button>
         )}
-        <button className="btn" onClick={() => refuseWhileReadOnly() || setYoutube(true)}>
-          ▶️ {t('youtube.button')}
-        </button>
         <button
           className="btn"
           onClick={async () =>
@@ -206,6 +203,9 @@ export function MediaPage() {
           }
         >
           ＋ {t('media.addFiles')}
+        </button>
+        <button className="btn" onClick={() => refuseWhileReadOnly() || setYoutube(true)}>
+          ▶️ {t('youtube.button')}
         </button>
         <button
           className="btn primary"

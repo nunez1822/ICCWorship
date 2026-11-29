@@ -521,3 +521,27 @@ presentations)
   file already there).
 - 6: the backup falls back exactly as with no room (step 4's messages), and no `.zip.tmp` is left behind.
 
+
+### TC-BAK-26 · YouTube tools: shown, updated, removed  `P2`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media).
+**Steps**
+1. Settings → About → **YouTube tools** before any download.
+2. Download any song from YouTube (TC-MED-14), then look again.
+3. **🔄 Update tools**.
+4. Start `https://youtu.be/slowSong000` and, while it runs, look at the buttons. Cancel it.
+5. **🗑️ Remove tools** (confirm).
+**Expected**
+- 1: "Not downloaded yet." and the licences line (yt-dlp Unlicense, Deno MIT, ffmpeg GPL; not included in ICCWorship).
+- 2: "Downloaded: 4 MB · yt-dlp 2026.11.23 · Deno 2.9.8 · ffmpeg 9.1".
+- 3: toast "The download tool was updated (2099.01.01)."; pressing it again says it is up to date.
+- 4: both buttons are disabled while a download runs.
+- 5: toast "The YouTube tools were removed."; `.e2e-data/.userdata/tools/` is gone; "Not downloaded yet." again.
+- After an app update that pins newer tools (relaunch with `--keep`: the test server makes new files), it says
+  "Downloaded: … Some will be updated the next time you use “From YouTube”." and **Remove tools** is still there.
+
+### TC-BAK-27 · Downloads stay in the library even with copying turned off  `P2`
+**Steps**
+1. Settings → Backup: untick "Keep a copy of added pictures, videos and sound…". Download a song from YouTube.
+**Expected**
+- The help under the setting says songs downloaded from YouTube are always kept in the folder.
+- The new item's file is `media/<id>.<ext>` in `.e2e-data/media/` (not a link), and **Back up now** includes it.

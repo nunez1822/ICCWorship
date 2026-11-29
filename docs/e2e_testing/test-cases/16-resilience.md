@@ -385,3 +385,24 @@ projector first — earlier crashes in the last minute count toward the limit.
 - A plan scripture item with RV1909 as its main version and KJV as its second (the sample plan's John 3:16-17) shows
   the KJV text alone, with the warning "One of this item's Bible versions is not installed on this computer: showing
   the other one." (never an empty screen).
+
+### TC-RES-38 · The operator window restarts in the middle of a YouTube download  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media).
+**Steps**
+1. Media → **▶️ From YouTube** → `https://youtu.be/slowSong000`, **Music only** → **Download**.
+2. While it downloads, reload the operator window (Ctrl+R, or crash it as in TC-RES-* with `Page.crash` and choose
+   "Restart the window").
+3. Go to Media.
+**Expected**
+- 2/3: the download carries on in the background; after the restart the **⏳ YouTube nn%** pill shows on the Media page.
+- When it ends: the 🎧 card is in the library and "Added: …" is shown once (not again after another reload).
+- Nothing is left in `.e2e-data/.userdata/tools/downloads/`.
+
+### TC-RES-39 · Closing the app in the middle of a YouTube download  `P1`
+**Steps**
+1. Start `https://youtu.be/slowSong000`. Close ICCWorship (File → Quit, or the window's ✕) while it downloads.
+2. Start ICCWorship again (`pnpm e2e:launch --keep`).
+**Expected**
+- 1: the app closes normally; no download process (`node` running `fake-ytdlp.mjs`, or `yt-dlp.exe` / `ffmpeg.exe`
+  with real tools) is left in Task Manager.
+- 2: no card was added and no error is shown; `.e2e-data/.userdata/tools/downloads/` and `tmp/` are empty.

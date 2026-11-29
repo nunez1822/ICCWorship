@@ -223,3 +223,27 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
   appears and the window is back at the file choice. The operator window stays responsive throughout.
 - The song still has no `track`, and no new `.ogg` is in `.e2e-data/tracks/`. The log says
   `backing track not made: too-long`.
+
+### TC-SONG-22 · A backing track from a YouTube link  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). A song without a backing track.
+**Steps**
+1. Songs → the song → **＋ Add backing track…** → **▶️ From a YouTube link**.
+2. Paste `https://youtu.be/tRaCk_0001a` → **Download**.
+3. **✓ Yes — use it as is**.
+**Expected**
+- 1: the YouTube dialog has no Video / Music choice (music only).
+- 2: after the download, the YouTube dialog closes and the backing track window shows
+  🎧 «Canto de prueba – Él vive 🙌» with "This recording probably has singing. Choose “No — remove the voice” if you
+  want only the music."
+- 3: "Backing track saved"; the song's track plays (stereo file, so **No — remove the voice** is also available).
+- The music is also in Media → Audio.
+
+### TC-SONG-23 · "Use as a song's backing track…" from the Media page  `P2`
+**Pre:** an audio item downloaded from YouTube (TC-MED-15).
+**Steps**
+1. Click **🎵 Use as a song's backing track…** on the toast (or on the selected 🎧 card's panel).
+2. Search `grace` and choose **Amazing Grace**.
+**Expected**
+- 1: "Which song is this music for?" with a search and every song (a 🎵 badge on those that already have a track).
+- 2: Songs opens on Amazing Grace with its backing track window already holding that music. Closing it and coming
+  back to the song later doesn't open it again.

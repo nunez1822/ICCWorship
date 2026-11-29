@@ -279,3 +279,35 @@ An error's message can quote what a page was reading (a SyntaxError quotes the J
 - 2: the copy stays in `media/` (an item still uses it), and the picture still shows.
 - 3: both return `{ ok: false, error: 'bad-file' }` (a relative path, or a file that isn't a picture, video or sound);
   nothing new appears in `media/`.
+
+### TC-SEC-24 · A pasted link can't add options to yt-dlp  `P0`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media).
+**Steps**
+1. In the operator page:
+   `await window.api.youtube.start({ link: '--exec calc.exe', mode: 'audio' })`,
+   `await window.api.youtube.start({ link: 'https://youtu.be/aB3_dE-5gH7 --exec calc.exe -o C:\x', mode: 'audio' })`,
+   `await window.api.youtube.start({ link: 'https://youtu.be/aB3_dE-5gH7', mode: 'mp3' })`,
+   `await window.api.youtube.start({ link: 'https://notyoutube.com/watch?v=aB3_dE-5gH7', mode: 'video' })`.
+**Expected**
+- The 1st, 3rd and 4th answer `{ ok: false, code: 'bad-link' }`; nothing runs.
+- The 2nd downloads only that video (Calculator never opens; no file outside `.e2e-data/`): only the 11-character
+  id is kept and yt-dlp gets `https://www.youtube.com/watch?v=aB3_dE-5gH7` after `--` (see `buildYtdlpArgs`).
+
+### TC-SEC-25 · Nothing private about a download reaches the logs  `P1`
+**Steps**
+1. Download `https://youtu.be/aB3_dE-5gH7` (video), then `https://youtu.be/privateVid0`.
+2. Open `.e2e-data/.userdata/logs/main.log`.
+**Expected**
+- Lines like `youtube: download started (video, library)`, `youtube tools: installed deno 2.9.8`,
+  `youtube: download ended: unavailable`.
+- No link, no video id (`aB3_dE-5gH7`, `privateVid0`), no title («Video de prueba…») and no yt-dlp output anywhere in the log.
+
+### TC-SEC-26 · The tools come only from where they should  `P1`
+**Steps**
+1. Read `src/shared/ytHelpers.ts` (`TOOL_PACKAGES`, `isAllowedDownloadUrl`) and run `pnpm test tests/ytHelpers.test.ts`.
+2. With the fakes: edit `.e2e-data/.fake-tools/deno.zip` (change one byte) after `pnpm e2e:launch` started, with no
+   tools installed yet, and download a song.
+**Expected**
+- 1: every pinned URL is `https://github.com/…`; redirects only to GitHub's asset hosts; tests pass.
+- 2: "The downloaded tools aren't what ICCWorship expects. Try again later, or update ICCWorship." Nothing from the
+  bad file is installed (`.e2e-data/.userdata/tools/deno/` has no `deno.exe`).
