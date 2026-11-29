@@ -532,12 +532,14 @@ presentations)
 5. **🗑️ Remove tools** (confirm).
 **Expected**
 - 1: "Not downloaded yet." and the licences line (yt-dlp Unlicense, Deno MIT, ffmpeg GPL; not included in ICCWorship).
+  The log has no `youtube tools: tidy-up failed` line (there is no tools folder yet, and that is not a problem).
 - 2: "Downloaded: 4 MB · yt-dlp 2026.11.23 · Deno 2.9.8 · ffmpeg 9.1".
 - 3: toast "The download tool was updated (2099.01.01)."; pressing it again says it is up to date.
 - 4: both buttons are disabled while a download runs.
 - 5: toast "The YouTube tools were removed."; `.e2e-data/.userdata/tools/` is gone; "Not downloaded yet." again.
 - After an app update that pins newer tools (relaunch with `--keep`: the test server makes new files), it says
-  "Downloaded: … Some will be updated the next time you use “From YouTube”." and **Remove tools** is still there.
+  "Downloaded: … MB. The rest is downloaded the next time you use “From YouTube”." and **Remove tools** is still
+  there.
 
 ### TC-BAK-27 · Downloads stay in the library even with copying turned off  `P2`
 **Steps**
@@ -545,3 +547,17 @@ presentations)
 **Expected**
 - The help under the setting says songs downloaded from YouTube are always kept in the folder.
 - The new item's file is `media/<id>.<ext>` in `.e2e-data/media/` (not a link), and **Back up now** includes it.
+
+### TC-BAK-28 · "Remove tools" while a tools file is in use says so  `P2`
+**Pre:** the YouTube tools downloaded (TC-BAK-26 step 2).
+**Steps**
+1. Hold a tools file open from PowerShell:
+   `$f = [IO.File]::Open("$PWD\.e2e-data\.userdata\tools\deno\deno.exe", 'Open', 'Read', 'None')`.
+2. Settings → About → **🗑️ Remove tools** (confirm).
+3. `$f.Close()`, then **🗑️ Remove tools** again.
+**Expected**
+- 2: toast "The tools couldn't be removed: one of them is still in use… Wait a minute and try again; if it keeps
+  happening, restart the computer." Never "The download didn't work… try another link." The log says
+  `youtube tools: could not remove`. (The YouTube dialog's **🧰 Download the tools again** shows the same toast and
+  keeps its button, without starting a download.)
+- 3: "The YouTube tools were removed."

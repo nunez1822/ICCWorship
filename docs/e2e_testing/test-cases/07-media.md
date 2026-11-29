@@ -118,12 +118,14 @@ Fixtures: `sample.mp4` (5 s color bars + tone), `sample.jpg`, `sample.mp3` (4 s 
   deleted later by itself (an unused copy stays until a later tidy-up).
 - Removing an item while **Back up now** runs doesn't fail the backup (the copy is deleted after it).
 
-## Songs from a YouTube link (TC-MED-14 … 27)
+## Songs from a YouTube link (TC-MED-14 … 28)
 
 `pnpm e2e:launch` (dev build) runs these without the internet: the tools come from a slow local server
 (`scripts/e2e/fakeTools.mjs`, about 4 MB at 1 MB/s) and a stand-in yt-dlp (`scripts/e2e/fake-ytdlp.mjs`) copies
 `sample.mp4` / `sample-stereo.mp3`. Its video id picks the scenario: `privateVid0`, `botCheck000`, `outdated000`,
-`offline0000`, `liveStream0`, `tooLong0000`, `slowSong000` (about 60 s); any other 11-character id downloads normally.
+`offline0000`, `liveStream0`, `tooLong0000`, `slowSong000` (about 60 s), `stillOld000` (outdated every time); any other
+11-character id downloads normally. An empty file `.e2e-data/.fake-tools/refuse-update` makes the tools server refuse
+the newest yt-dlp (403, like GitHub's rate limit) until it is deleted.
 Not available with `--packaged` (a packaged app ignores the test switches).
 
 ### TC-MED-14 · Download a video into the library  `P1`
@@ -166,13 +168,17 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 **Expected**
 - 1: the bar stops; no error message (canceled). `.e2e-data/.userdata/tools/` keeps a `<tool>-<hash>.download` file.
 - The dialog's note now says ICCWorship first downloads an update of its tools, with the size still to fetch.
+- Settings → About → YouTube tools says "Downloaded: n MB. The rest is downloaded the next time you use “From
+  YouTube”." with **🗑️ Remove tools** right away (not "Not downloaded yet." until a restart).
 - 2: "Step 1 of 2" continues from where it stopped (the MB count doesn't start at 0) and the download completes.
 
 ### TC-MED-18 · Cancel during the download leaves nothing behind  `P1`
 **Steps**
-1. Download `https://youtu.be/slowSong000` (music). After a few seconds press **Cancel**.
+1. Download `https://youtu.be/slowSong000` (music). After a few seconds press **Cancel**, and at once press → on a
+   live song (or the phone remote's Next).
 **Expected**
-- The dialog shows no error; no card is added.
+- The dialog shows no error; no card is added. The slide changes at once: Cancel never holds up the projector or the
+  phone remote while the download's programs are stopped.
 - `.e2e-data/.userdata/tools/downloads/` is empty and no `node`/`yt-dlp` process from the download is left in Task Manager.
 - With the real tools (`--real-youtube`): no `yt-dlp.exe` / `ffmpeg.exe` is left, and within about 5 s
   `.userdata/tools/tmp/` is empty too (a cancelled yt-dlp leaves the folder it unpacks itself into).
@@ -240,3 +246,18 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 1. Media → **▶️ From YouTube**.
 **Expected**
 - The dialog doesn't open; the read-only message is shown (nothing can be added).
+
+### TC-MED-28 · Outdated, and the update can't be fetched: the message is about the download  `P2`
+**Pre:** fresh data (`pnpm e2e:launch`, no `--keep`: yt-dlp is not updated yet). Create an empty file
+`.e2e-data/.fake-tools/refuse-update`.
+**Steps**
+1. Download `https://youtu.be/stillOld000` (music).
+2. Settings → About → **🔄 Update tools**.
+3. Delete `refuse-update`. Download `https://youtu.be/stillOld000` again.
+**Expected**
+- 1: "Checking the download tool is up to date…" appears, then "YouTube changed something and the download tool can't
+  follow yet. Try again tomorrow; if it keeps happening, update ICCWorship." Never "The downloaded tools aren't what
+  ICCWorship expects…". The log says `yt-dlp update failed: offline` and `download ended: outdated`.
+- 2: toast "The tools couldn't be updated. Check the internet and try again."
+- 3: the update works this time (Settings shows `yt-dlp 2099.01.01`), the download is tried again and still ends with
+  the same "YouTube changed something…" message.

@@ -298,7 +298,7 @@ export function createHandlers() {
     /* ---------------- songs from a YouTube link (ADR 0009; main re-checks the link: see parseStartArgs) ---------------- */
     'youtube:status': () => youtubeStatus(),
     /** resolves when the download is done (or failed); progress comes as youtube:progress */
-    'youtube:start': (args: { link: string; mode: 'video' | 'audio'; purpose?: 'library' | 'track' }) => startDownload(args),
+    'youtube:start': (args: { link: string; mode: 'video' | 'audio'; purpose?: 'library' | 'track'; forSong?: string }) => startDownload(args),
     'youtube:cancel': (): void => cancelDownload(),
     'youtube:updateTools': () => updateToolsNow(),
     'youtube:removeTools': () => removeToolsNow(),

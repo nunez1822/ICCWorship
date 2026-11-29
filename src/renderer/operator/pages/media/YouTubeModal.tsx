@@ -18,10 +18,11 @@ const RETRY: YtErrorCode[] = ['offline', 'sign-in', 'failed', 'no-space', 'check
  * while it runs: the download carries on, and the store announces the outcome. Opened again while one runs (the
  * page's pill), it follows that download and shows how it ended, like the window that started it.
  *
- * `lockMode="audio"` + `purpose="track"`: opened from a song's backing track window, which takes the music on
- * (`onDone`) as soon as it is in the library.
+ * `lockMode="audio"` + `purpose="track"` + `forSong`: opened from a song's backing track window, which takes the
+ * music on (`onDone`) as soon as it is in the library — only music downloaded for that song (another window's
+ * download it happened to follow is announced by the store, and this window stays open for its own link).
  */
-export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpose?: YtPurpose; onDone?: (item: MediaItem) => void }) {
+export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpose?: YtPurpose; forSong?: string; onDone?: (item: MediaItem) => void }) {
   const { t } = useTranslation()
   const s = useApp()
   const purpose = p.purpose ?? 'library'
@@ -71,6 +72,8 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
       if (last.code !== 'canceled') setError(last.code)
       return
     }
+    // a window that takes the music on (a backing track) takes only what was downloaded for it
+    if (p.onDone && (last.purpose !== purpose || last.forSong !== p.forSong)) return
     void useApp
       .getState()
       .reload('media')
@@ -93,7 +96,7 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
         youtubeDialogs.watching++
       }
       openedAt.current = Math.min(openedAt.current, Date.now())
-      const r = await window.api.youtube.start({ link, mode, purpose })
+      const r = await window.api.youtube.start({ link, mode, purpose, ...(p.forSong ? { forSong: p.forSong } : {}) })
       // a download that ran is followed above (youtube:progress); these never started one
       if (!r.ok && (r.code === 'bad-link' || r.code === 'busy' || r.code === 'read-only') && mounted.current) setError(r.code)
     } catch {
@@ -106,7 +109,12 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
   /** "Windows blocked the tool": fetch the tools again, then try again */
   const toolsAgain = async () => {
     const r = await window.api.youtube.removeTools()
-    if (!r.ok) return setError(r.code)
+    if (!r.ok) {
+      if (r.code === 'busy') return setError('busy')
+      // a tools file still in use (a program still ending, antivirus): say that; the button stays, to try again
+      s.toast(t('youtube.settings.removeFailed'), 'err', 10_000)
+      return
+    }
     await start(true)
   }
 

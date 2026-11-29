@@ -406,3 +406,7 @@ projector first — earlier crashes in the last minute count toward the limit.
 - 1: the app closes normally; no download process (`node` running `fake-ytdlp.mjs`, or `yt-dlp.exe` / `ffmpeg.exe`
   with real tools) is left in Task Manager.
 - 2: no card was added and no error is shown; `.e2e-data/.userdata/tools/downloads/` and `tmp/` are empty.
+- Same while the tools themselves are downloading (fresh data, quit during "Step 1 of 2") and during Settings →
+  **🔄 Update tools**: the app closes at once (not held up by the download), the log says
+  `youtube: stopping (download; the app is closing)` (or `update`), and the next download resumes the tools from
+  their `.download` file.

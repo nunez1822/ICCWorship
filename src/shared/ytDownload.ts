@@ -7,6 +7,7 @@
  * `https://www.youtube.com/watch?v=<id>`, which goes after `--`.
  */
 import { AUDIO_EXT } from './mediaLibrary'
+import { isSafeId } from './security'
 import { MAX_MINUTES } from './tracks'
 
 export type YtMode = 'video' | 'audio'
@@ -124,6 +125,9 @@ export interface StartArgs {
   id: string
   mode: YtMode
   purpose: YtPurpose
+  /** a backing track: the song whose window started it (echoed in the job and the outcome, so only that song's
+   *  window takes the music on) */
+  forSong?: string
 }
 
 /** youtube:start's argument, checked in main (ADR 0008: main never trusts the page), or null */
@@ -134,9 +138,12 @@ export function parseStartArgs(raw: unknown): StartArgs | null {
   if (!YT_MODES.includes(r.mode as YtMode)) return null
   const purpose = r.purpose === undefined ? 'library' : r.purpose
   if (!YT_PURPOSES.includes(purpose as YtPurpose)) return null
+  if (r.forSong !== undefined && (purpose !== 'track' || !isSafeId(r.forSong))) return null
   const link = extractYouTubeLink(r.link)
   if (!link.ok) return null
-  return { id: link.id, mode: r.mode as YtMode, purpose: purpose as YtPurpose }
+  const a: StartArgs = { id: link.id, mode: r.mode as YtMode, purpose: purpose as YtPurpose }
+  if (r.forSong !== undefined) a.forSong = r.forSong as string
+  return a
 }
 
 /* ------------------------------------------------ arguments ------------------------------------------------ */
@@ -318,11 +325,21 @@ export class YtProgress {
 
 /**
  * What a failed run's error output means, as a code (never the text: it holds the video id and title, which never
- * reach a log or the page). Checked in this order: "not a bot" and rate limits before network errors (both can say
- * "Unable to download"), network errors before "outdated" (yt-dlp ends most errors with "update with yt-dlp -U").
+ * reach a log or the page). yt-dlp's last ERROR line is the reason it stopped, so that decides first; only when it
+ * says nothing we know is the whole output read (warnings included). Checked in this order: "not a bot" and rate
+ * limits before network errors (both can say "Unable to download"), network errors before "outdated" (a network or
+ * filter problem must not be taken for a YouTube change: that would fetch a yt-dlp update and run it all again).
  */
 export function classifyYtdlpError(stderr: string): YtErrorCode {
-  const s = stderr
+  const lastError = stderr
+    .split('\n')
+    .filter((l) => /^\s*ERROR:/.test(l))
+    .pop()
+  const fromError = lastError ? classifyText(lastError) : 'failed'
+  return fromError !== 'failed' ? fromError : classifyText(stderr)
+}
+
+function classifyText(s: string): YtErrorCode {
   if (/Errno 28|No space left|not enough space on the disk|ENOSPC/i.test(s)) return 'no-space'
   if (
     /not a bot|Sign in to confirm|confirm your age|age[- ]restricted|inappropriate for some users|HTTP Error 429|Too Many Requests|content isn.t available, try again later/i.test(
@@ -339,17 +356,17 @@ export function classifyYtdlpError(stderr: string): YtErrorCode {
     return 'unavailable'
   if (/larger than max-filesize|File is larger than/i.test(s)) return 'too-large'
   if (
-    /Requested format is not available|challenge solving failed|Signature solving failed|signature extraction failed|nsig extraction failed|Only images are available|HTTP Error 403|No supported JavaScript runtime|Failed to extract any player response|Unable to extract|PO Token/i.test(
-      s
-    )
-  )
-    return 'outdated'
-  if (
     /getaddrinfo failed|Errno 1100[14]|Failed to establish a new connection|timed out|Temporary failure in name resolution|Network is unreachable|WinError 100(5[01]|6[05])|Unable to download (webpage|API page)|Connection reset|Remote end closed connection/i.test(
       s
     )
   )
     return 'offline'
+  if (
+    /Requested format is not available|challenge solving failed|Signature solving failed|signature extraction failed|nsig extraction failed|Only images are available|HTTP Error 403|No supported JavaScript runtime|Failed to extract any player response|Unable to extract|PO Token/i.test(
+      s
+    )
+  )
+    return 'outdated'
   if (/PermissionError|WinError 5\b|Access is denied/i.test(s)) return 'blocked'
   return 'failed'
 }
@@ -404,6 +421,8 @@ export interface YtJob {
   fetchedTools?: boolean
   mode: YtMode
   purpose: YtPurpose
+  /** a backing track: the song it is for (see StartArgs) */
+  forSong?: string
   /** the video's title, as soon as yt-dlp reports it (shown as text, never as HTML) */
   title?: string
   duration?: number
@@ -414,9 +433,10 @@ export interface YtJob {
   eta?: number
 }
 
+/** forSong: a backing track's song (see StartArgs) */
 export type YtLast =
-  | { ok: true; at: number; mode: YtMode; purpose: YtPurpose; mediaId: string; title: string; path: string }
-  | { ok: false; at: number; mode: YtMode; purpose: YtPurpose; code: YtErrorCode }
+  | { ok: true; at: number; mode: YtMode; purpose: YtPurpose; forSong?: string; mediaId: string; title: string; path: string }
+  | { ok: false; at: number; mode: YtMode; purpose: YtPurpose; forSong?: string; code: YtErrorCode }
 
 /** what the page shows: sent as a whole on every change (youtube:progress) and on request (youtube:status) */
 export interface YtStatus {

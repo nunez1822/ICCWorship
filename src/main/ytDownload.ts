@@ -34,6 +34,7 @@ import {
   type YtStatus
 } from '@shared/ytDownload'
 import type { MediaItem } from '@shared/types'
+import { MEDIA_DIR } from '@shared/mediaLibrary'
 import { uid } from '@shared/slides'
 import { loggableError } from '@shared/loggableError'
 import { send, wins } from './appState'
@@ -43,6 +44,7 @@ import { db } from './db'
 import { live } from './live'
 import { log } from './log'
 import { moveIntoLibrary } from './mediaLibrary'
+import { mediaFile, toMediaUrl } from './mediaPath'
 import { dataRoot } from './paths'
 import { within } from './pathGuard'
 import {
@@ -140,8 +142,12 @@ function toolEnv(): NodeJS.ProcessEnv {
   }
 }
 
-/** kill a process and everything it started (yt-dlp → ffmpeg); synchronous, so it also works while quitting */
-function killTree(pid: number | undefined): void {
+/**
+ * Kill a process and everything it started (yt-dlp → ffmpeg). `wait`: synchronous, for quitting and Windows sign-out
+ * (the app must not exit before it is done); otherwise taskkill runs on its own, so Cancel never holds up main (live
+ * state, the projector, the phone remote) while it walks the process tree.
+ */
+function killTree(pid: number | undefined, wait = false): void {
   if (!pid) return
   if (process.platform !== 'win32') {
     try {
@@ -152,7 +158,20 @@ function killTree(pid: number | undefined): void {
     return
   }
   // the full path: Windows would look in the current folder first
-  spawnSync(join(systemRoot(), 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(pid)], { windowsHide: true, timeout: 3000, stdio: 'ignore' })
+  const exe = join(systemRoot(), 'System32', 'taskkill.exe')
+  const args = ['/T', '/F', '/PID', String(pid)]
+  if (wait) {
+    spawnSync(exe, args, { windowsHide: true, timeout: 3000, stdio: 'ignore' })
+    return
+  }
+  try {
+    const k = spawn(exe, args, { windowsHide: true, stdio: 'ignore', shell: false })
+    k.on('error', (e) => log.warn('youtube: could not stop the download tool:', loggableError(e)))
+    const timer = setTimeout(() => k.kill(), 3000)
+    k.on('close', () => clearTimeout(timer))
+  } catch (e) {
+    log.warn('youtube: could not stop the download tool:', loggableError(e))
+  }
 }
 
 const RUNNING = () => join(toolsRoot(), 'running.json')
@@ -307,6 +326,17 @@ function codeOf(e: unknown): YtErrorCode {
   return 'failed'
 }
 
+/** a moved-in file whose media item couldn't be saved: nothing points to it, so it goes (it may be 2 GB) */
+function discardMoved(path: string): void {
+  const abs = mediaFile(toMediaUrl(path))
+  if (!abs || !within(join(dataRoot(), MEDIA_DIR), abs)) return
+  try {
+    rmSync(abs, { force: true, maxRetries: 3, retryDelay: 200 })
+  } catch (e) {
+    log.warn('youtube: could not remove a download whose item was not saved:', loggableError(e))
+  }
+}
+
 const cleanWork = (dir: string | undefined) => {
   if (!dir) return
   try {
@@ -327,12 +357,14 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     const mode = (raw as { mode?: unknown } | null)?.mode === 'video' ? 'video' : 'audio'
     return { ok: false, at: now(), mode, purpose: 'library', code: 'bad-link' }
   }
-  if (busy) return { ok: false, at: now(), mode: a.mode, purpose: a.purpose, code: 'busy' }
-  if (db().readOnly) return { ok: false, at: now(), mode: a.mode, purpose: a.purpose, code: 'read-only' }
+  /** what every outcome and the job carry (a backing track's song: only that song's window takes the music on) */
+  const about = { mode: a.mode, purpose: a.purpose, ...(a.forSong ? { forSong: a.forSong } : {}) }
+  if (busy) return { ok: false, at: now(), ...about, code: 'busy' }
+  if (db().readOnly) return { ok: false, at: now(), ...about, code: 'read-only' }
   busy = 'download'
   abort = new AbortController()
   const signal = abort.signal
-  job = { phase: 'tools', mode: a.mode, purpose: a.purpose }
+  job = { phase: 'tools', ...about }
   last = null
   publish(true)
   if (live.serviceRunning()) log.info('youtube: download started during a service')
@@ -372,7 +404,15 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
       job.bytes = job.total = job.fraction = undefined
       publish(true)
       // (the e2e fake without test tools: there is nothing to update, so "updated" and try again)
-      const updated = TEST_YTDLP && !TEST_TOOLS ? 'updated' : await updateYtdlp(signal, true)
+      let updated: Awaited<ReturnType<typeof updateYtdlp>> = 'current'
+      try {
+        updated = TEST_YTDLP && !TEST_TOOLS ? 'updated' : await updateYtdlp(signal, true)
+      } catch (e) {
+        // the update didn't work (GitHub's rate limit, no internet): the volunteer is told what happened to the
+        // download ("outdated"), not what happened to the update — unless it was Cancel or a full disk
+        const code = codeOf(e)
+        if (code === 'canceled' || code === 'no-space') throw e
+      }
       refreshTools()
       if (updated === 'updated') {
         cleanWork(work)
@@ -391,15 +431,20 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     const item = await withBackupLock(async () => {
       const path = await moveIntoLibrary(file)
       const m: MediaItem = { id: uid(), name: title, path, source: canonicalUrl(a.id), kind: a.mode === 'video' ? 'video' : 'audio', addedAt: Date.now() }
-      return db().upsert('media', m)
+      try {
+        return db().upsert('media', m)
+      } catch (e) {
+        discardMoved(path)
+        throw e
+      }
     })
-    log.info(`youtube: download done (${a.mode}, ${Math.round(statSafe(join(dataRoot(), item.path)) / 1e5) / 10} MB)`)
-    last = { ok: true, at: now(), mode: a.mode, purpose: a.purpose, mediaId: item.id, title: item.name, path: item.path }
+    log.info(`youtube: download done (${a.mode}, ${Math.round(statSafe(mediaFile(toMediaUrl(item.path))) / 1e5) / 10} MB)`)
+    last = { ok: true, at: now(), ...about, mediaId: item.id, title: item.name, path: item.path }
   } catch (e) {
     const code = signal.aborted ? 'canceled' : codeOf(e)
     if (code === 'failed') log.warn('youtube: download failed:', loggableError(e))
     else log.info(`youtube: download ended: ${code}`)
-    last = { ok: false, at: now(), mode: a.mode, purpose: a.purpose, code }
+    last = { ok: false, at: now(), ...about, code }
   } finally {
     powerSaveBlocker.stop(blocker)
     cleanWork(work)
@@ -413,12 +458,15 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     job = null
     abort = null
     child = null
+    // what is on disk now (a cancelled first download leaves partial files; verifyTools may have forgotten one)
+    refreshTools()
     publish(true)
   }
   return last
 }
 
-function statSafe(p: string): number {
+function statSafe(p: string | null): number {
+  if (!p) return 0
   try {
     return statSync(p).size
   } catch {
@@ -439,15 +487,17 @@ export function cancelDownload(): void {
 export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 'current' } | { ok: false; code: YtErrorCode }> {
   if (busy) return { ok: false, code: 'busy' }
   busy = 'update'
-  const ac = new AbortController()
+  abort = new AbortController() // so quitting stops it (stopDownloadsNow)
+  const signal = abort.signal
   try {
     if (!(await verifyTools())) return { ok: false, code: 'failed' }
-    const r = await updateYtdlp(ac.signal, true)
+    const r = await updateYtdlp(signal, true)
     return { ok: true, result: r === 'updated' ? 'updated' : 'current' }
   } catch (e) {
-    return { ok: false, code: codeOf(e) }
+    return { ok: false, code: signal.aborted ? 'canceled' : codeOf(e) }
   } finally {
     busy = null
+    abort = null
     refreshTools()
     publish(true)
   }
@@ -462,7 +512,9 @@ export function removeToolsNow(): { ok: true } | { ok: false; code: YtErrorCode 
     return { ok: true }
   } catch (e) {
     log.warn('youtube tools: could not remove:', loggableError(e))
-    return { ok: false, code: codeOf(e) }
+    // (rmSync with force only fails on a file still in use: antivirus scanning it, a program that is still ending;
+    // the page says so, not the download's "failed")
+    return { ok: false, code: 'blocked' }
   } finally {
     busy = null
     refreshTools()
@@ -474,10 +526,12 @@ export function removeToolsNow(): { ok: true } | { ok: false; code: YtErrorCode 
 
 /** before-quit and Windows sign-out: nothing of ours keeps running after the app */
 export function stopDownloadsNow(): void {
-  if (!child) return
-  log.info('youtube: stopping the download (the app is closing)')
+  if (!busy) return
+  log.info(`youtube: stopping (${busy}; the app is closing)`)
+  // first the process tree, waiting for it (the app must not exit before); then a tools download or update (no
+  // yt-dlp running yet): their requests and files stop now
+  if (child) killTree(child.pid, true)
   abort?.abort()
-  killTree(child.pid)
 }
 
 /**
@@ -496,7 +550,7 @@ export function endLeftoverDownload(): void {
     })
     if (/^"yt-dlp\.exe"/i.test(String(r.stdout || '').trim())) {
       log.warn('youtube: ending a download left running by the last session')
-      killTree(pid)
+      killTree(pid, true) // before the tidy-up empties the folders it uses
     }
   } catch {
     /* nothing was running */

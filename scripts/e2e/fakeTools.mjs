@@ -4,10 +4,13 @@
  * bin/ffmpeg.exe and bin/ffprobe.exe in a folder), served from 127.0.0.1 with HTTP Range and at a slow, steady pace,
  * so the first-run download, its progress, Cancel, resume and the SHA-256 checks run for real without the internet.
  *
+ * A file named `refuse-update` in `dir` makes the server answer 403 for the newest yt-dlp (like GitHub's rate limit),
+ * so a failed update can be tested.
+ *
  * startFakeTools(dir) → { manifest: path of the JSON main reads, close() }
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -38,8 +41,8 @@ export async function startFakeTools(dir) {
     req.on('error', () => {})
     res.on('error', () => {})
     const name = decodeURIComponent((req.url || '/').slice(1))
-    if (!Object.hasOwn(files, name)) {
-      res.writeHead(404).end()
+    if (!Object.hasOwn(files, name) || (name === 'yt-dlp-new.exe' && existsSync(join(dir, 'refuse-update')))) {
+      res.writeHead(Object.hasOwn(files, name) ? 403 : 404).end()
       return
     }
     const data = readFileSync(join(dir, name))

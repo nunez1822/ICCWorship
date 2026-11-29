@@ -99,6 +99,17 @@ describe('parseStartArgs', () => {
     ])
       expect(parseStartArgs(bad), JSON.stringify(bad)).toBeNull()
   })
+  it('carries the song a backing track is for, only as a safe id and only for a backing track', () => {
+    expect(parseStartArgs({ link: `https://youtu.be/${ID}`, mode: 'audio', purpose: 'track', forSong: 'song_1-a' })).toEqual({
+      id: ID,
+      mode: 'audio',
+      purpose: 'track',
+      forSong: 'song_1-a'
+    })
+    for (const forSong of ['', '../x', 'a b', 42, null, 'x'.repeat(65)])
+      expect(parseStartArgs({ link: `https://youtu.be/${ID}`, mode: 'audio', purpose: 'track', forSong }), String(forSong)).toBeNull()
+    expect(parseStartArgs({ link: `https://youtu.be/${ID}`, mode: 'audio', forSong: 'song1' })).toBeNull()
+  })
   it('turns an option-shaped link into the bare id (nothing else reaches yt-dlp)', () => {
     const r = parseStartArgs({ link: `--exec calc.exe -o C:\\x https://youtu.be/${ID} --cookies-from-browser chrome`, mode: 'audio' })
     expect(r).toEqual({ id: ID, mode: 'audio', purpose: 'library' })
@@ -259,6 +270,24 @@ describe('classifyYtdlpError', () => {
   ]
   it.each(cases)('%s → %s', (line, code) => {
     expect(classifyYtdlpError(line)).toBe(code)
+  })
+  it('takes a network problem before "outdated" (a filter blocking YouTube is not a YouTube change)', () => {
+    expect(classifyYtdlpError('ERROR: [youtube] aB3_dE-5gH7: Unable to download webpage: HTTP Error 403: Forbidden')).toBe('offline')
+    expect(classifyYtdlpError('ERROR: [youtube] aB3_dE-5gH7: Unable to extract initial player response (caused by: The read operation timed out)')).toBe(
+      'offline'
+    )
+  })
+  it('lets the last ERROR line decide over earlier warnings, and reads the warnings when it says nothing known', () => {
+    // a retried network hiccup, then the real reason
+    expect(
+      classifyYtdlpError(
+        'WARNING: [download] Got error: The read operation timed out. Retrying (1/10)...\nERROR: [youtube] aB3_dE-5gH7: Requested format is not available'
+      )
+    ).toBe('outdated')
+    expect(classifyYtdlpError('WARNING: [youtube] n challenge solving failed\nERROR: [youtube] aB3_dE-5gH7: Unable to download webpage: timed out')).toBe(
+      'offline'
+    )
+    expect(classifyYtdlpError('WARNING: [youtube] Unable to download webpage: timed out\nERROR: something nobody expected')).toBe('offline')
   })
   it('returns a code only, never the text (the title must never reach a log)', () => {
     const title = 'Canto secreto de prueba'

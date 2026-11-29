@@ -1033,6 +1033,7 @@
       "remove": "Quitar herramientas",
       "confirmRemove": "¿Quitar las herramientas de YouTube? Se descargan de nuevo la próxima vez que use «Desde YouTube».",
       "removed": "Se quitaron las herramientas de YouTube.",
+      "removeFailed": "No se pudieron quitar las herramientas: una de ellas todavía está en uso (por el antivirus, o por una descarga que se está deteniendo). Espere un minuto e intente de nuevo; si sigue pasando, reinicie la computadora.",
       "licenses": "yt-dlp (Unlicense), Deno (MIT) y ffmpeg (GPL) son software libre de sus propios proyectos, descargados de GitHub. ICCWorship no los incluye."
     }
   }

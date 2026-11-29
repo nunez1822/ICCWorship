@@ -238,6 +238,22 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
 - 3: "🎵 Backing track ready."; the song's track plays (stereo file, so **No — remove the voice** is also available).
 - The music is also in Media → Audio.
 
+### TC-SONG-24 · Music downloaded for one song never lands in another song's backing track  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). Two songs without a backing track (A and B).
+**Steps**
+1. Song A → **＋ Add backing track…** → **▶️ From a YouTube link** → `https://youtu.be/slowSong000` → **Download**.
+2. Close the YouTube dialog and A's backing track window (the download carries on). Open song B → **＋ Add backing
+   track…** and leave that window open until the download ends.
+3. Close B's window. Start the same download from song A again, close only the YouTube dialog, and keep A's backing
+   track window open until it ends.
+**Expected**
+- 2: B's window stays at the file choice: it never shows A's music. The toast "Added: “Canto de prueba – Él vive 🙌”"
+  offers **🎵 Use as a song's backing track…**. B still has no `track`.
+- 3: A's window takes the music on by itself (🎧 «Canto de prueba – Él vive 🙌» with the singing question), and the
+  toast offers no **Use as a song's backing track…**.
+- Opening B's **▶️ From a YouTube link** while A's download runs shows that download's progress; when it ends, B's
+  YouTube dialog stays open with an empty field and B's window doesn't take the music.
+
 ### TC-SONG-23 · "Use as a song's backing track…" from the Media page  `P2`
 **Pre:** an audio item downloaded from YouTube (TC-MED-15).
 **Steps**

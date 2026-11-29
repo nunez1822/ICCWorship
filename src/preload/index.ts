@@ -139,8 +139,9 @@ const api = {
   /** songs from a YouTube link (src/main/ytDownload.ts): main runs it all, the page only shows it */
   youtube: {
     status: (): Promise<YtStatus> => invoke('youtube:status'),
-    /** download a video or its music into the media library → how it ended (also sent as youtube:progress) */
-    start: (args: { link: string; mode: YtMode; purpose?: YtPurpose }): Promise<YtLast> => invoke('youtube:start', args),
+    /** download a video or its music into the media library → how it ended (also sent as youtube:progress);
+     *  forSong: the song whose backing track window started it (echoed back, so only that window takes the music) */
+    start: (args: { link: string; mode: YtMode; purpose?: YtPurpose; forSong?: string }): Promise<YtLast> => invoke('youtube:start', args),
     cancel: (): Promise<void> => invoke('youtube:cancel'),
     /** Settings: the newest yt-dlp now */
     updateTools: () => invoke('youtube:updateTools'),

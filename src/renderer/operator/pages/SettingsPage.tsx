@@ -651,7 +651,7 @@ function YouTubeTools() {
     try {
       const r = await window.api.youtube.removeTools()
       if (r.ok) s.toast(t('youtube.settings.removed'))
-      else s.toast(youtubeErrorText(r.code), 'err', 10_000)
+      else s.toast(r.code === 'busy' ? youtubeErrorText(r.code) : t('youtube.settings.removeFailed'), 'err', 10_000)
     } catch (e) {
       toastError(e)
     } finally {

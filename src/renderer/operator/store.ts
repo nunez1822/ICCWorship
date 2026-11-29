@@ -393,10 +393,11 @@ export async function installUpdate(toast: AppState['toast']): Promise<void> {
 /* ------------------------------ songs from a YouTube link ------------------------------ */
 
 /**
- * watching: YouTube dialogs following a download — they show how it ends (no error toast then). trackWindows: backing
- * track windows open — they take finished music on themselves (no "use as a backing track" offer then).
+ * watching: YouTube dialogs following a download — they show how it ends (no error toast then). trackSongs: the songs
+ * whose backing track window is open — each takes on the music downloaded for it (no "use as a backing track" offer
+ * for that music then).
  */
-export const youtubeDialogs = { watching: 0, trackWindows: 0 }
+export const youtubeDialogs = { watching: 0, trackSongs: [] as string[] }
 
 /** what of the YouTube status is on screen (to skip updates that change nothing visible) */
 function youtubeShown(y: YtStatus | null): string {
@@ -463,8 +464,8 @@ function youtubeEnded(last: YtLast | null): void {
       i18n.t('youtube.added', { title: last.title }),
       'ok',
       10_000,
-      // music: on to a song's backing track (unless a backing track window is open: it takes the music itself)
-      last.mode === 'audio' && youtubeDialogs.trackWindows === 0
+      // music: on to a song's backing track (unless that song's backing track window is open: it takes the music itself)
+      last.mode === 'audio' && !(last.purpose === 'track' && last.forSong && youtubeDialogs.trackSongs.includes(last.forSong))
         ? { label: i18n.t('youtube.useAsTrack'), run: () => useApp.setState({ page: 'media', focus: { page: 'media', id: last.mediaId, pickSong: true } }) }
         : undefined
     )

@@ -10,6 +10,7 @@
  *   outdated000  "Requested format is not available" once, then works (main updates the tool and retries)
  *   offline0000  no internet                  liveStream0  a live stream (filtered out, no file)
  *   tooLong0000  two hours long (no file)     slowSong000  a slow download (~60 s: for Cancel and restarts)
+ *   stillOld000  "Requested format is not available" every time (the update doesn't help, or fails)
  */
 import { copyFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -41,6 +42,7 @@ if (id === 'outdated000' && !existsSync(marker)) {
   fail('Requested format is not available. Use --list-formats for a list of available formats')
 }
 rmSync(marker, { force: true })
+if (id === 'stillOld000') fail('Requested format is not available. Use --list-formats for a list of available formats')
 if (id === 'liveStream0') {
   info({ title: 'Transmisión de prueba', live_status: 'is_live' })
   process.exit(0)

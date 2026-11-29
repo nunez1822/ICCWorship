@@ -9,7 +9,7 @@
  * test runs their test profile. Never in a backup: backups take only the data folders (restorePath.ts).
  */
 import { app } from 'electron'
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { statfs } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
@@ -175,8 +175,10 @@ function toolsCode(e: unknown): YtErrorCode {
     if (e.code === 'canceled') return 'canceled'
     if (e.code === 'no-space') return 'no-space'
     if (e.code === 'blocked') return 'blocked'
-    if (e.code === 'offline' || e.code === 'stalled') return 'offline'
-    return 'checksum' // the wrong file, size or place: only an app update (a new pin) fixes it
+    // GitHub said no (a rate limit behind the church's shared connection, a server error) or a filter sent us
+    // elsewhere: "check the internet, try again" fits, not "the tools aren't what ICCWorship expects"
+    if (e.code === 'offline' || e.code === 'stalled' || e.code === 'refused') return 'offline'
+    return 'checksum' // the wrong file or size: only an app update (a new pin) fixes it
   }
   if (e instanceof ZipError) return 'checksum'
   const code = (e as { code?: unknown } | null)?.code
@@ -343,6 +345,7 @@ export function emptyToolsFolder(d: 'downloads' | 'tmp'): void {
  */
 export function sweepTools(): void {
   const base = toolsRoot()
+  if (!existsSync(base)) return // YouTube never used on this PC: nothing to tidy
   for (const d of ['downloads', 'tmp'] as const) emptyToolsFolder(d)
   try {
     const names: string[] = []

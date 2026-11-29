@@ -211,17 +211,19 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     setSource(src)
   }
 
-  // music downloaded for this window (its YouTube dialog may have been closed while it ran): take it on
+  // music downloaded for this song (its YouTube dialog, or the window, may have been closed while it ran): take it on.
+  // Only this song's: a download started from another song's window is announced by the store instead.
   const openedAt = useRef(Date.now())
   const ytLast = s.youtube?.last
   useEffect(() => {
-    youtubeDialogs.trackWindows++
+    youtubeDialogs.trackSongs.push(song.id)
     return () => {
-      youtubeDialogs.trackWindows--
+      const i = youtubeDialogs.trackSongs.indexOf(song.id)
+      if (i >= 0) youtubeDialogs.trackSongs.splice(i, 1)
     }
-  }, [])
+  }, [song.id])
   useEffect(() => {
-    if (!ytLast?.ok || ytLast.purpose !== 'track' || ytLast.at < openedAt.current || phase.kind === 'working') return
+    if (!ytLast?.ok || ytLast.purpose !== 'track' || ytLast.forSong !== song.id || ytLast.at < openedAt.current || phase.kind === 'working') return
     openedAt.current = ytLast.at + 1
     setYoutube(false)
     pick({ url: toMediaUrl(ytLast.path), name: ytLast.title })
@@ -487,6 +489,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
         <YouTubeModal
           lockMode="audio"
           purpose="track"
+          forSong={song.id}
           onClose={() => setYoutube(false)}
           onDone={(m) => {
             setYoutube(false)

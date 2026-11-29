@@ -1033,6 +1033,7 @@
       "remove": "Remove tools",
       "confirmRemove": "Remove the YouTube tools? They are downloaded again the next time you use “From YouTube”.",
       "removed": "The YouTube tools were removed.",
+      "removeFailed": "The tools couldn't be removed: one of them is still in use (by antivirus, or a download that is still stopping). Wait a minute and try again; if it keeps happening, restart the computer.",
       "licenses": "yt-dlp (Unlicense), Deno (MIT) and ffmpeg (GPL) are free software from their own projects, downloaded from GitHub. ICCWorship does not include them."
     }
   }
