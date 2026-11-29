@@ -28,7 +28,8 @@ YouTube's audio and video streams.
 - **The tools are not shipped.** The first download fetches yt-dlp, Deno and ffmpeg (about 190 MB, about 340 MB
   unpacked) into a tools folder outside the data and outside backups: `%LOCALAPPDATA%\ICCWorship\tools` (installed),
   `ICCWorship Data\.app\tools` (portable). One click, with the size said up front; "Remove tools" in Settings frees
-  the space.
+  the space, and uninstalling the app removes the installed app's tools folder (`resources/installer.nsh`; an update
+  keeps it).
 - **Pinned and checked** (`src/shared/ytHelpers.ts`): each tool's release URL on GitHub, its size and SHA-256 are
   written in the app. Downloads go to GitHub hosts only, over HTTPS, every redirect checked, stopped at the expected
   size, resumed after a dropped connection, and never put in place unless the hash matches. Installed files are

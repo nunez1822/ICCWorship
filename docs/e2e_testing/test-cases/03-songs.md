@@ -263,3 +263,17 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
 - 1: "Which song is this music for?" with a search and every song (a 🎵 badge on those that already have a track).
 - 2: Songs opens on Amazing Grace with its backing track window already holding that music. Closing it and coming
   back to the song later doesn't open it again.
+
+### TC-SONG-25 · Music that arrives while the backing track window is busy waits in the list  `P2`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). A song without a backing track, and a long
+stereo audio file to choose (a few minutes, so removing the voice takes a while).
+**Steps**
+1. The song → **＋ Add backing track…** → **▶️ From a YouTube link** → `https://youtu.be/slowSong000` → **Download**,
+   then close only the YouTube dialog (the download carries on).
+2. **📂 Choose a file…** → the long file → **No — remove the voice**, so the window is working when the download ends.
+3. Let it end (or press Cancel on the work, then pick another file from the list).
+**Expected**
+- When the download ends during step 2: toast "“Canto de prueba – Él vive 🙌” was downloaded. When you're ready,
+  choose it under “— or from the media library —”." The work in progress keeps its own file.
+- 3: the window never swaps to the downloaded music by itself afterwards (also not when another YouTube download or
+  Settings → **🔄 Update tools** runs later); the music is in the "— or from the media library —" list.

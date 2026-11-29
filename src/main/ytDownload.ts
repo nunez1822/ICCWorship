@@ -16,7 +16,7 @@ import { app, powerSaveBlocker } from 'electron'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { statfs } from 'node:fs/promises'
+import { rm, statfs } from 'node:fs/promises'
 import { constants as osConstants, setPriority } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
@@ -81,6 +81,10 @@ let job: YtJob | null = null
 let last: YtLast | null = null
 let child: ChildProcess | null = null
 let abort: AbortController | null = null
+/** the finished download being moved into the library and saved (past Cancel: quitting waits for it) */
+let saving: Promise<void> | null = null
+/** what the last download left to remove (its working folder, yt-dlp's temp files): the next one waits for it */
+let tidying: Promise<void> = Promise.resolve()
 
 /* ------------------------------------------------ status ------------------------------------------------ */
 
@@ -326,24 +330,38 @@ function codeOf(e: unknown): YtErrorCode {
   return 'failed'
 }
 
+/*
+ * Every removal here is asynchronous: after a Cancel, the yt-dlp and ffmpeg processes taskkill is ending may still hold
+ * their files for a moment, and waiting between tries must never hold up main (live state, the projector, the phone
+ * remote).
+ */
+
 /** a moved-in file whose media item couldn't be saved: nothing points to it, so it goes (it may be 2 GB) */
-function discardMoved(path: string): void {
+async function discardMoved(path: string): Promise<void> {
   const abs = mediaFile(toMediaUrl(path))
   if (!abs || !within(join(dataRoot(), MEDIA_DIR), abs)) return
   try {
-    rmSync(abs, { force: true, maxRetries: 3, retryDelay: 200 })
+    await rm(abs, { force: true, maxRetries: 3, retryDelay: 200 })
   } catch (e) {
     log.warn('youtube: could not remove a download whose item was not saved:', loggableError(e))
   }
 }
 
-const cleanWork = (dir: string | undefined) => {
-  if (!dir) return
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
-  } catch {
-    /* still locked: the startup tidy-up removes it */
-  }
+/** a run's working folder (never rejects: what is still locked goes at the next start) */
+const cleanWork = (dir: string | undefined): Promise<void> =>
+  dir ? rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => {}) : Promise.resolve()
+
+/** after a download: its working folder and what a cancelled yt-dlp left in its temp folder (tens of MB each time) */
+function tidyAfter(work: string | undefined): void {
+  tidying = (async () => {
+    await cleanWork(work)
+    await emptyToolsFolder('tmp')
+  })()
+  // once more a little later: yt-dlp.exe is two processes, and the second one may still be ending (only if nothing
+  // of ours runs then; a download starting meanwhile waits for it)
+  setTimeout(() => {
+    if (!busy) tidying = tidying.then(() => emptyToolsFolder('tmp'))
+  }, 5000).unref()
 }
 
 /**
@@ -372,6 +390,7 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
   const blocker = powerSaveBlocker.start('prevent-app-suspension')
   let work: string | undefined
   try {
+    await tidying // the last download's leftovers (moments; a new yt-dlp must not unpack into a folder being emptied)
     if (!TEST_YTDLP || TEST_TOOLS) {
       if (!(await verifyTools())) {
         job.phase = 'tools'
@@ -415,7 +434,7 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
       }
       refreshTools()
       if (updated === 'updated') {
-        cleanWork(work)
+        await cleanWork(work)
         job.phase = 'download'
         publish(true)
         run = await runOnce(a, signal)
@@ -428,32 +447,39 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     publish(true)
     const file = run.outcome.file
     const title = (run.title || '').trim() || `YouTube ${a.id}`
+    // (a running backup can hold the lock for minutes: Cancel still works while this waits)
     const item = await withBackupLock(async () => {
-      const path = await moveIntoLibrary(file)
-      const m: MediaItem = { id: uid(), name: title, path, source: canonicalUrl(a.id), kind: a.mode === 'video' ? 'video' : 'audio', addedAt: Date.now() }
+      if (signal.aborted || !job) throw new ToolsError('canceled')
+      // from here on the download is kept: Cancel no longer applies (the dialog hides it) and quitting waits for it
+      job.saving = true
+      publish(true)
+      let saved!: () => void
+      saving = new Promise<void>((r) => (saved = r))
       try {
-        return db().upsert('media', m)
-      } catch (e) {
-        discardMoved(path)
-        throw e
+        const path = await moveIntoLibrary(file)
+        const m: MediaItem = { id: uid(), name: title, path, source: canonicalUrl(a.id), kind: a.mode === 'video' ? 'video' : 'audio', addedAt: Date.now() }
+        try {
+          return db().upsert('media', m)
+        } catch (e) {
+          await discardMoved(path)
+          throw e
+        }
+      } finally {
+        saving = null
+        saved()
       }
     })
     log.info(`youtube: download done (${a.mode}, ${Math.round(statSafe(mediaFile(toMediaUrl(item.path))) / 1e5) / 10} MB)`)
     last = { ok: true, at: now(), ...about, mediaId: item.id, title: item.name, path: item.path }
   } catch (e) {
-    const code = signal.aborted ? 'canceled' : codeOf(e)
+    // (quitting while it was being saved aborts the signal too: a save that failed then says why)
+    const code = signal.aborted && !job?.saving ? 'canceled' : codeOf(e)
     if (code === 'failed') log.warn('youtube: download failed:', loggableError(e))
     else log.info(`youtube: download ended: ${code}`)
     last = { ok: false, at: now(), ...about, code }
   } finally {
     powerSaveBlocker.stop(blocker)
-    cleanWork(work)
-    // nothing of ours runs now: what a cancelled yt-dlp left in its temp folder can go (once its inner process has
-    // let go of the files: yt-dlp.exe is two processes, and the second one may still be ending)
-    emptyToolsFolder('tmp')
-    setTimeout(() => {
-      if (!busy) emptyToolsFolder('tmp')
-    }, 5000).unref()
+    tidyAfter(work) // (in the background: the outcome is shown at once)
     busy = null
     job = null
     abort = null
@@ -474,23 +500,29 @@ function statSafe(p: string | null): number {
   }
 }
 
-/** youtube:cancel: stop the tools download or yt-dlp now (what was fetched of the tools is kept for next time) */
+/**
+ * youtube:cancel: stop the tools download or yt-dlp now (what was fetched of the tools is kept for next time).
+ * Ignored once the finished download is being saved (job.saving): it is kept, and the dialog no longer offers Cancel.
+ */
 export function cancelDownload(): void {
-  if (busy !== 'download' || !abort) return
+  if (busy !== 'download' || !abort || job?.saving) return
   log.info('youtube: download canceled')
   abort.abort()
 }
 
 /* ------------------------------------------------ Settings ------------------------------------------------ */
 
-/** Settings → "Update tools": the newest yt-dlp now (Deno and ffmpeg update with the app) */
-export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 'current' } | { ok: false; code: YtErrorCode }> {
+/**
+ * Settings → "Update tools": the newest yt-dlp now (Deno and ffmpeg update with the app). 'missing': an installed
+ * file is gone or changed (antivirus): not something the internet fixes; the next download fetches it again.
+ */
+export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 'current' } | { ok: false; code: YtErrorCode | 'missing' }> {
   if (busy) return { ok: false, code: 'busy' }
   busy = 'update'
   abort = new AbortController() // so quitting stops it (stopDownloadsNow)
   const signal = abort.signal
   try {
-    if (!(await verifyTools())) return { ok: false, code: 'failed' }
+    if (!(await verifyTools())) return { ok: false, code: 'missing' }
     const r = await updateYtdlp(signal, true)
     return { ok: true, result: r === 'updated' ? 'updated' : 'current' }
   } catch (e) {
@@ -504,15 +536,16 @@ export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 
 }
 
 /** Settings → "Remove tools" (refused while a download runs) */
-export function removeToolsNow(): { ok: true } | { ok: false; code: YtErrorCode } {
+export async function removeToolsNow(): Promise<{ ok: true } | { ok: false; code: YtErrorCode }> {
   if (busy) return { ok: false, code: 'busy' }
   busy = 'remove'
   try {
-    removeTools()
+    await tidying // (the last download's tidy-up first, so the two don't remove the same files at once)
+    await removeTools()
     return { ok: true }
   } catch (e) {
     log.warn('youtube tools: could not remove:', loggableError(e))
-    // (rmSync with force only fails on a file still in use: antivirus scanning it, a program that is still ending;
+    // (rm with force only fails on a file still in use: antivirus scanning it, a program that is still ending;
     // the page says so, not the download's "failed")
     return { ok: false, code: 'blocked' }
   } finally {
@@ -532,6 +565,21 @@ export function stopDownloadsNow(): void {
   // yt-dlp running yet): their requests and files stop now
   if (child) killTree(child.pid, true)
   abort?.abort()
+}
+
+/** longest a quit waits for a download being saved (a copy of a 2 GB video to a slow USB stick) */
+const SAVE_WAIT_MS = 3 * 60_000
+
+/**
+ * before-quit: the finished download being moved into the library and saved, if any (a rename on the same drive:
+ * moments; a copy to another drive: longer). The app quits once it is done, so the file and its item stay together
+ * (never a half-copied file, or a file no item points to). Resolves within SAVE_WAIT_MS.
+ */
+export function downloadBeingSaved(): Promise<void> | null {
+  if (!saving) return null
+  let timer: NodeJS.Timeout | undefined
+  const wait = new Promise<void>((r) => (timer = setTimeout(r, SAVE_WAIT_MS)))
+  return Promise.race([saving, wait]).finally(() => clearTimeout(timer))
 }
 
 /**

@@ -189,4 +189,10 @@ describe('partial downloads', () => {
     const update = partialName('yt-dlp-update', H('d'))
     expect(stalePartials([...current, old, update, 'helpers.json'])).toEqual([old, update])
   })
+  it('the zip of a package already installed goes too (main passes only the packages still to install)', () => {
+    const [installed, ...toInstall] = TOOL_PACKAGES
+    const names = TOOL_PACKAGES.map((p) => partialName(p.id, p.sha256))
+    expect(stalePartials(names, toInstall)).toEqual([partialName(installed.id, installed.sha256)])
+    expect(stalePartials(names, [])).toEqual(names)
+  })
 })

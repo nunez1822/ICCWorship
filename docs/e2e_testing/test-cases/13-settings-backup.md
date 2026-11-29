@@ -561,3 +561,28 @@ presentations)
   `youtube tools: could not remove`. (The YouTube dialog's **🧰 Download the tools again** shows the same toast and
   keeps its button, without starting a download.)
 - 3: "The YouTube tools were removed."
+
+### TC-BAK-29 · "Update tools" with a tool missing says what to do  `P2`
+**Pre:** `pnpm e2e:launch --real-youtube` (the fake tools server pins new files at every launch, so with the fakes the
+tools would only look out of date), one song downloaded so the real tools are installed. Close the app.
+**Steps**
+1. Delete `.e2e-data/.userdata/tools/deno/deno.exe` (as antivirus would), then `pnpm e2e:launch --keep --real-youtube`.
+2. Settings → About → **🔄 Update tools**.
+3. Download any song from YouTube.
+**Expected**
+- 2: toast "One of the tools is missing or was changed (often by antivirus). It is downloaded again the next time you
+  use “From YouTube”." Never "Check the internet and try again." The section now says "Downloaded: … MB. The rest is
+  downloaded the next time you use “From YouTube”." The log says `an installed file is missing or changed: deno/deno.exe`.
+- 3: "Step 1 of 2" fetches Deno again and the download completes.
+
+### TC-BAK-30 · Uninstalling removes the YouTube tools; an update keeps them  `P2` (manual, installer)
+**Pre:** the NSIS installer (`pnpm build:win`) installed on a test PC or VM, and one YouTube download done with it
+(the real tools are in `%LOCALAPPDATA%\ICCWorship\tools`, about 340 MB).
+**Steps**
+1. Install a newer build over it (an update), then open Settings → About → YouTube tools.
+2. Uninstall ICCWorship (Settings → Apps, or "Uninstall ICCWorship.exe").
+**Expected**
+- 1: the tools are still there (same versions, no download needed for the next song).
+- 2: `%LOCALAPPDATA%\ICCWorship\tools` is gone (and `%LOCALAPPDATA%\ICCWorship` if nothing else was in it). The church's
+  data in `Documents\ICCWorship` is untouched. The same when it was installed "for all users": the tools of the
+  Windows account that uninstalls are removed.

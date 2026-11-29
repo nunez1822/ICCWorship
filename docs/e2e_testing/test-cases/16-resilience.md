@@ -410,3 +410,15 @@ projector first — earlier crashes in the last minute count toward the limit.
   **🔄 Update tools**: the app closes at once (not held up by the download), the log says
   `youtube: stopping (download; the app is closing)` (or `update`), and the next download resumes the tools from
   their `.download` file.
+
+### TC-RES-40 · Closing the app while a finished download is being saved  `P2` (manual)
+**Pre:** the data folder on another drive than the tools (a USB stick: `ICCWORSHIP_DATA=E:\ICCWorship pnpm
+e2e:launch`), so the downloaded file is copied, not renamed. A large video (with `--real-youtube`) makes the copy
+take a few seconds.
+**Steps**
+1. Download the video. As soon as the dialog says "Finishing…" and **⏹ Cancel** has gone, close ICCWorship.
+2. Start it again.
+**Expected**
+- 1: the window closes, and the app ends a moment later, once the file is saved. The log says
+  `quitting once the YouTube download is saved`, then `youtube: download done`, then `quitting`.
+- 2: the video is in Media and plays. `media/` holds no `.tmp` file and no file that no card uses.

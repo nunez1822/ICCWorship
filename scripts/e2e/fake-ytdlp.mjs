@@ -11,6 +11,10 @@
  *   offline0000  no internet                  liveStream0  a live stream (filtered out, no file)
  *   tooLong0000  two hours long (no file)     slowSong000  a slow download (~60 s: for Cancel and restarts)
  *   stillOld000  "Requested format is not available" every time (the update doesn't help, or fails)
+ *   noLength000  YouTube gives no duration   isLiveOnly0  is_live without a live_status (filtered out, no file)
+ *   webmOnly000  video: only a single WebM file (no separate streams)
+ * The last three act as yt-dlp does with the arguments it was given: a length filter without `<=?` skips a video with
+ * no duration silently, and without `--remux-video mp4` the WebM stays a .webm.
  */
 import { copyFileSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -51,10 +55,21 @@ if (id === 'tooLong0000') {
   info({ title: 'Servicio completo de prueba', duration: 7200, live_status: 'not_live' })
   process.exit(0)
 }
+if (id === 'isLiveOnly0') {
+  info({ title: 'Transmisión de prueba', is_live: true })
+  process.exit(0)
+}
+const filter = args[args.indexOf('--match-filter') + 1] || ''
+const noLength = id === 'noLength000'
+if (noLength && !filter.includes('duration<=?')) {
+  info({ title: 'Canto sin duración', live_status: 'not_live' })
+  process.exit(0) // filtered out: --print makes yt-dlp quiet, so it says nothing
+}
 
 const src = audio ? join(fixtures, 'sample-stereo.mp3') : join(fixtures, 'sample.mp4')
-const ext = audio ? 'mp3' : 'mp4'
-info({ title: audio ? 'Canto de prueba – Él vive 🙌' : 'Video de prueba – Cuán grande 🎵', duration: 30, live_status: 'not_live' })
+const ext = audio ? 'mp3' : id === 'webmOnly000' && !args.includes('--remux-video') ? 'webm' : 'mp4'
+const title = noLength ? 'Canto sin duración' : audio ? 'Canto de prueba – Él vive 🙌' : 'Video de prueba – Cuán grande 🎵'
+info({ title, ...(noLength ? {} : { duration: 30 }), live_status: 'not_live' })
 const total = 2_000_000
 const steps = id === 'slowSong000' ? 240 : 8
 for (let i = 1; i <= steps; i++) {

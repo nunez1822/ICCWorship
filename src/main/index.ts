@@ -30,7 +30,7 @@ import { pauseHeartbeats, resumeHeartbeats } from './windowGuards'
 import { DOCUMENTS_ALSO_NOTICE, endSession, noticeSeen, startSession } from './session'
 import { isTestProfile, location } from './bootstrap'
 import { machineLock } from './machineLock'
-import { endLeftoverDownload, stopDownloadsNow } from './ytDownload'
+import { downloadBeingSaved, endLeftoverDownload, stopDownloadsNow } from './ytDownload'
 import { sweepTools } from './ytHelpers'
 
 // app:// serves the app's own pages (appUrl.ts). media:// serves local media files to them: corsEnabled +
@@ -208,11 +208,19 @@ app
     else notify({ type: 'mainError' })
   })
 
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
   lifecycle.quitting = true
   // first, so nothing below that throws can leave electron-updater's default (install at quit) in place
   updatesBeforeQuit() // a downloaded update installs only if still wanted and nothing is on screen
   stopDownloadsNow() // a YouTube download's yt-dlp / ffmpeg must not outlive the app
+  // a finished YouTube download being moved into the library: quit once it is saved (the file and its item together)
+  const saving = downloadBeingSaved()
+  if (saving) {
+    e.preventDefault()
+    log.info('quitting once the YouTube download is saved')
+    void saving.finally(() => app.quit())
+    return
+  }
   log.info('quitting')
   db().flush()
   endSession()

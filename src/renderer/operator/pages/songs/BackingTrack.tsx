@@ -223,8 +223,14 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     }
   }, [song.id])
   useEffect(() => {
-    if (!ytLast?.ok || ytLast.purpose !== 'track' || ytLast.forSong !== song.id || ytLast.at < openedAt.current || phase.kind === 'working') return
-    openedAt.current = ytLast.at + 1
+    if (!ytLast?.ok || ytLast.purpose !== 'track' || ytLast.forSong !== song.id || ytLast.at < openedAt.current) return
+    openedAt.current = ytLast.at + 1 // once
+    // busy with another file (reading it, removing the voice, saving): that work keeps its file; the music waits in
+    // the library list (never swapped in later, when the operator no longer expects it)
+    if (phase.kind === 'working') {
+      s.toast(t('track.youtubeLater', { title: ytLast.title }), 'ok', 10_000)
+      return
+    }
     setYoutube(false)
     pick({ url: toMediaUrl(ytLast.path), name: ytLast.title })
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- on a new download only

@@ -63,5 +63,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: ICCWorship
   artifactName: ${productName}-Setup-${version}.${ext}
+  # uninstalling also removes the YouTube tools fetched into %LOCALAPPDATA%\ICCWorship\tools (an update keeps them)
+  include: resources/installer.nsh
 portable:
   artifactName: ${productName}-Portable-${version}.${ext}

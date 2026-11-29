@@ -408,7 +408,16 @@ function youtubeShown(y: YtStatus | null): string {
     y.readOnly,
     y.serviceRunning,
     y.last?.at,
-    j && [j.phase, j.title, j.duration, j.fetchedTools, Math.round((j.fraction ?? -1) * 100), Math.round((j.bytes ?? 0) / 1e6), Math.round((j.eta ?? -60) / 60)]
+    j && [
+      j.phase,
+      j.saving,
+      j.title,
+      j.duration,
+      j.fetchedTools,
+      Math.round((j.fraction ?? -1) * 100),
+      Math.round((j.bytes ?? 0) / 1e6),
+      Math.round((j.eta ?? -60) / 60)
+    ]
   ])
 }
 

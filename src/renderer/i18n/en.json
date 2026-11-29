@@ -853,7 +853,8 @@
     },
     "timingOld": "⚠ This song's recorded timing no longer fits its slides (the song was changed): advance by hand, or record the timing again.",
     "fromYouTube": "▶️ From a YouTube link",
-    "youtubeVoice": "This recording probably has singing. Choose “{{button}}” if you want only the music."
+    "youtubeVoice": "This recording probably has singing. Choose “{{button}}” if you want only the music.",
+    "youtubeLater": "“{{title}}” was downloaded. When you're ready, choose it under “— or from the media library —”."
   },
   "timing": {
     "title": "Record timing",
@@ -1029,6 +1030,7 @@
       "update": "Update tools",
       "updated": "The download tool was updated ({{version}}).",
       "updateFailed": "The tools couldn't be updated. Check the internet and try again.",
+      "missing": "One of the tools is missing or was changed (often by antivirus). It is downloaded again the next time you use “From YouTube”.",
       "current": "The download tool is up to date ({{version}}).",
       "remove": "Remove tools",
       "confirmRemove": "Remove the YouTube tools? They are downloaded again the next time you use “From YouTube”.",

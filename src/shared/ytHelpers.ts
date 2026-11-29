@@ -235,7 +235,10 @@ export function leftoverToolFiles(names: readonly string[]): string[] {
  */
 export const partialName = (id: string, sha256: string): string => `${id}-${sha256.slice(0, 16)}.download`
 
-/** partial downloads no pinned package will resume (and every yt-dlp update partial: the next one may differ) */
+/**
+ * Partial downloads none of `pkgs` will resume (and every yt-dlp update partial: the next one may differ). Main passes
+ * the packages still to install, so the zip of one already installed (left behind by antivirus holding it) goes too.
+ */
 export function stalePartials(names: readonly string[], pkgs: readonly ToolPackage[] = TOOL_PACKAGES): string[] {
   const wanted = new Set(pkgs.map((p) => partialName(p.id, p.sha256)))
   return names.filter((n) => n.endsWith('.download') && !wanted.has(n))

@@ -127,7 +127,8 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
       dismissable={!busy}
       footer={
         <>
-          {job && (
+          {/* (not while the finished file is being saved: it is kept then) */}
+          {job && !job.saving && (
             <button className="btn" onClick={() => void window.api.youtube.cancel()}>
               ⏹ {t('common.cancel')}
             </button>

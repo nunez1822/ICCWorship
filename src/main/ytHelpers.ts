@@ -9,8 +9,8 @@
  * test runs their test profile. Never in a backup: backups take only the data folders (restorePath.ts).
  */
 import { app } from 'electron'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs'
-import { statfs } from 'node:fs/promises'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { readdir, rm, statfs } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   compareYtdlpVersions,
@@ -238,11 +238,11 @@ export async function installTools(signal: AbortSignal, onProgress: (bytes: numb
           mkdirSync(dirname(out), { recursive: true })
           await zip.extractTo(e, out)
           if ((await sha256File(out)) !== f.sha256) {
-            unlinkSync(out)
+            // (still being scanned: the startup tidy-up can't tell, but the next install overwrites it)
+            await rm(out, { force: true }).catch(() => {})
             throw new ToolsError('checksum')
           }
         }
-        unlinkSync(dl)
       } else {
         const out = toolPath(p.files[0].dest)
         mkdirSync(dirname(out), { recursive: true })
@@ -251,6 +251,10 @@ export async function installTools(signal: AbortSignal, onProgress: (bytes: numb
       t.versions[p.id] = p.version
       for (const f of p.files) t.files[f.dest] = { size: f.size, sha256: f.sha256 }
       writeInstalled(t)
+      // the zip is no longer needed. Only after recording the package: antivirus often still scans a file just
+      // downloaded, and a zip it holds must not fail an install whose files are already in place (the startup
+      // tidy-up removes it: see stalePartials)
+      if (p.zip) void rm(dl, { force: true, maxRetries: 3, retryDelay: 500 }).catch(() => {})
       done += p.size
       onProgress(done, total)
       log.info(`youtube tools: installed ${p.id} ${p.version}`)
@@ -318,35 +322,49 @@ export async function updateYtdlp(signal: AbortSignal, force: boolean): Promise<
 
 /* ------------------------------------------------ removing and tidying ------------------------------------------------ */
 
-/** Settings → "Remove tools": the whole tools folder (the caller makes sure nothing is running) */
-export function removeTools(): void {
+/**
+ * Settings → "Remove tools": the whole tools folder (the caller makes sure nothing is running). Asynchronous, like
+ * every removal while the app runs: 340 MB of files, some perhaps still held by antivirus or a program that is
+ * ending, must not hold up main (live state, the projector, the phone remote) while it waits between tries.
+ */
+export async function removeTools(): Promise<void> {
   verified = false // first: if removing fails halfway, the next download checks (and fetches) the tools again
-  rmSync(toolsRoot(), { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+  await rm(toolsRoot(), { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
   log.info('youtube tools: removed')
 }
 
 /**
  * Empty the working or temp folder (no download may be running: a cancelled yt-dlp leaves the folder its program
- * unpacks itself into, tens of MB each time). Never throws; what is still locked goes at the next start.
+ * unpacks itself into, tens of MB each time). Asynchronous (see removeTools). Never rejects; what is still locked
+ * goes at the next start.
  */
-export function emptyToolsFolder(d: 'downloads' | 'tmp'): void {
+export async function emptyToolsFolder(d: 'downloads' | 'tmp'): Promise<void> {
   const dir = join(toolsRoot(), d)
+  let names: string[]
   try {
-    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true, maxRetries: 2 })
+    names = await readdir(dir)
   } catch {
-    /* not there, or still locked: next time */
+    return // not there
   }
+  await Promise.all(names.map((name) => rm(join(dir, name), { recursive: true, force: true, maxRetries: 2 }).catch(() => {})))
 }
 
 /**
  * At startup (one copy of the app at a time, so no download is running): empty the working and temp folders that
- * a crash or power cut left behind, and half-unpacked files. Partial downloads (`*.download`) stay for resuming.
- * Never throws.
+ * a crash or power cut left behind, and half-unpacked files. Partial downloads (`*.download`) of a package still to
+ * install stay for resuming. Synchronous, before any window opens (so no download can start into a folder being
+ * emptied), and without retries (nothing of ours runs yet; what is still locked goes next time). Never throws.
  */
 export function sweepTools(): void {
   const base = toolsRoot()
   if (!existsSync(base)) return // YouTube never used on this PC: nothing to tidy
-  for (const d of ['downloads', 'tmp'] as const) emptyToolsFolder(d)
+  for (const d of ['downloads', 'tmp']) {
+    try {
+      for (const name of readdirSync(join(base, d))) rmSync(join(base, d, name), { recursive: true, force: true })
+    } catch {
+      /* not there, or still locked: next time */
+    }
+  }
   try {
     const names: string[] = []
     for (const dir of ['yt-dlp', 'deno', 'ffmpeg']) {
@@ -357,9 +375,10 @@ export function sweepTools(): void {
       }
     }
     for (const n of leftoverToolFiles(names)) rmSync(toolPath(n), { force: true })
-    // partial downloads of another version than this app pins (an update since): never resumed, so never needed
+    // partial downloads no install will resume: another version than this app pins (an update since), or a package
+    // already installed (its zip, left by antivirus holding it)
     const partials = readdirSync(base).filter((n) => n.endsWith('.download'))
-    for (const n of stalePartials(partials, packages())) rmSync(join(base, n), { force: true })
+    for (const n of stalePartials(partials, packagesNeeded(readInstalled(), packages()))) rmSync(join(base, n), { force: true })
   } catch (e) {
     log.warn('youtube tools: tidy-up failed:', loggableError(e))
   }

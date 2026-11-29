@@ -164,13 +164,17 @@ describe('buildYtdlpArgs', () => {
     expect(video[video.indexOf('-f') + 1]).toContain('ba[audio_channels<=2]')
     expect(video[video.indexOf('-S') + 1]).toBe('res:1080,fps:30,vcodec:h264,acodec:aac')
     expect(video[video.indexOf('--merge-output-format') + 1]).toBe('mp4')
+    // a single pre-merged format (no separate streams) may be a WebM: remuxed, so the file is still the MP4 we keep
+    expect(video[video.indexOf('--remux-video') + 1]).toBe('mp4')
+    expect(audio).not.toContain('--remux-video')
     expect(audio[audio.indexOf('-f') + 1]).toMatch(/^ba\[ext=m4a\]\[audio_channels<=2\]/)
     expect(audio).toContain('-x')
     expect(audio).not.toContain('--audio-format')
   })
   it('limits the length: an hour for the library, the track maker’s limit for a backing track', () => {
-    expect(video[video.indexOf('--match-filter') + 1]).toBe(`!is_live & duration<=${MAX_LIBRARY_SECONDS}`)
-    expect(audio[audio.indexOf('--match-filter') + 1]).toBe(`!is_live & duration<=${MAX_MINUTES * 60}`)
+    // (an unknown length passes: yt-dlp would skip it silently, and the volunteer would be told something wrong)
+    expect(video[video.indexOf('--match-filter') + 1]).toBe(`!is_live & duration<=?${MAX_LIBRARY_SECONDS}`)
+    expect(audio[audio.indexOf('--match-filter') + 1]).toBe(`!is_live & duration<=?${MAX_MINUTES * 60}`)
     expect(maxSecondsFor('track')).toBe(1200)
   })
   it('refuses an id that is not one', () => {
@@ -188,6 +192,8 @@ describe('parseYtdlpLine', () => {
       sizeApprox: undefined
     })
     expect(parseYtdlpLine('ICCW_INFO {"title": "Canto \\u00e9", "filesize_approx": 288387264}')).toMatchObject({ title: 'Canto é', sizeApprox: 288387264 })
+    expect(parseYtdlpLine('ICCW_INFO {"title": "x", "is_live": true}')).toMatchObject({ isLive: true })
+    expect(parseYtdlpLine('ICCW_INFO {"title": "x", "is_live": false}')).not.toHaveProperty('isLive')
   })
   it('reads progress, with NA as unknown', () => {
     expect(parseYtdlpLine('ICCW_P 140 1024 30767611 159')).toEqual({ type: 'progress', format: '140', bytes: 1024, total: 30767611, eta: 159 })
@@ -307,6 +313,8 @@ describe('runOutcome', () => {
   it('explains a run that ended without a file (filtered out silently)', () => {
     expect(runOutcome({ ...base, info: { liveStatus: 'is_live' } }, 'video', 'library')).toEqual({ ok: false, code: 'live' })
     expect(runOutcome({ ...base, info: { liveStatus: 'is_upcoming' } }, 'video', 'library')).toEqual({ ok: false, code: 'live' })
+    // is_live without a live_status: still live, not "too large"
+    expect(runOutcome({ ...base, info: { isLive: true } }, 'video', 'library')).toEqual({ ok: false, code: 'live' })
     expect(runOutcome({ ...base, info: { duration: 3601 } }, 'video', 'library')).toEqual({ ok: false, code: 'too-long' })
     expect(runOutcome({ ...base, info: { duration: 1300 } }, 'audio', 'track')).toEqual({ ok: false, code: 'too-long' })
     expect(runOutcome({ ...base, info: { duration: 1300 } }, 'audio', 'library').ok).toBe(false)

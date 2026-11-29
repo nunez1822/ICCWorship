@@ -167,8 +167,13 @@ export const LINE = { info: 'ICCW_INFO ', progress: 'ICCW_P ', post: 'ICCW_PP ',
  * config files, no plugins, no other JavaScript runtime than ours, no cookies, no self-update, no --exec.
  *
  * Video: up to 1080p, H.264 preferred (plays smoothly on old laptops), merged with a **stereo** audio track into
- * MP4. Music: the stereo m4a (AAC) track, or Opus, repaired by ffmpeg and not re-encoded (`-x` keeps the codec).
+ * MP4; the single-file fallback (`b`, when there are no separate streams) is remuxed into MP4 too, never re-encoded.
+ * Music: the stereo m4a (AAC) track, or Opus, repaired by ffmpeg and not re-encoded (`-x` keeps the codec).
  * Stereo matters: YouTube also offers 5.1 AAC, and the backing track maker removes voices from left/right.
+ *
+ * The length filter lets a video with no known duration through (`<=?`): yt-dlp would skip it without a word
+ * (`--print` makes it quiet), and the volunteer would be told something wrong. The 2 GB limit still applies, and the
+ * backing track maker checks the length of what it decodes.
  */
 export function buildYtdlpArgs(id: string, mode: YtMode, purpose: YtPurpose, p: YtPaths): string[] {
   const url = canonicalUrl(id)
@@ -198,11 +203,11 @@ export function buildYtdlpArgs(id: string, mode: YtMode, purpose: YtPurpose, p: 
     '-o',
     '%(id)s.%(ext)s',
     '--match-filter',
-    `!is_live & duration<=${max}`,
+    `!is_live & duration<=?${max}`,
     '--max-filesize',
     '2G',
     '--print',
-    `pre_process:${LINE.info}%(.{title,duration,live_status,filesize_approx})j`,
+    `pre_process:${LINE.info}%(.{title,duration,live_status,is_live,filesize_approx})j`,
     '--print',
     `after_move:${LINE.file}%(filepath)j`,
     '--progress-template',
@@ -212,7 +217,7 @@ export function buildYtdlpArgs(id: string, mode: YtMode, purpose: YtPurpose, p: 
   ]
   const format =
     mode === 'video'
-      ? ['-f', 'bv*+ba[audio_channels<=2]/bv*+ba/b', '-S', 'res:1080,fps:30,vcodec:h264,acodec:aac', '--merge-output-format', 'mp4']
+      ? ['-f', 'bv*+ba[audio_channels<=2]/bv*+ba/b', '-S', 'res:1080,fps:30,vcodec:h264,acodec:aac', '--merge-output-format', 'mp4', '--remux-video', 'mp4']
       : ['-f', 'ba[ext=m4a][audio_channels<=2]/ba[audio_channels<=2]/ba/b', '-x']
   return [...common, ...format, '--', url]
 }
@@ -223,6 +228,8 @@ export interface YtInfo {
   title?: string
   duration?: number
   liveStatus?: string
+  /** yt-dlp's is_live (some videos have it without a live_status) */
+  isLive?: boolean
   sizeApprox?: number
 }
 
@@ -263,6 +270,7 @@ export function parseYtdlpLine(raw: string): YtLine | null {
       title: typeof o.title === 'string' ? o.title.slice(0, 300) : undefined,
       duration: num(o.duration),
       liveStatus: typeof o.live_status === 'string' ? o.live_status : undefined,
+      ...(o.is_live === true ? { isLive: true } : {}),
       sizeApprox: num(o.filesize_approx)
     }
   }
@@ -392,7 +400,7 @@ export interface RunReport {
 
 /**
  * Success is a file, not an exit code: yt-dlp exits 0 without writing anything when a video is filtered out (live,
- * too long, too large).
+ * too long, too large), and says nothing about it (`--print` makes it quiet): the info line tells which.
  */
 export function runOutcome(r: RunReport, mode: YtMode, purpose: YtPurpose): { ok: true; file: string } | { ok: false; code: YtErrorCode } {
   if (r.canceled) return { ok: false, code: 'canceled' }
@@ -401,11 +409,12 @@ export function runOutcome(r: RunReport, mode: YtMode, purpose: YtPurpose): { ok
   // a Windows NTSTATUS exit (0xC0000xxx: blocked by antivirus or Smart App Control, missing DLL)
   if (r.exitCode !== null && (r.exitCode < 0 || r.exitCode >= 0xc0000000)) return { ok: false, code: 'blocked' }
   const live = r.info?.liveStatus
-  if (live === 'is_live' || live === 'is_upcoming' || live === 'post_live') return { ok: false, code: 'live' }
+  if (live === 'is_live' || live === 'is_upcoming' || live === 'post_live' || r.info?.isLive) return { ok: false, code: 'live' }
   if (r.info?.duration !== undefined && r.info.duration > maxSecondsFor(purpose)) return { ok: false, code: 'too-long' }
   const code = classifyYtdlpError(r.stderr)
   if (code !== 'failed') return { ok: false, code }
-  // filtered out without a reason we could read: the only filter left is the size limit
+  // filtered out without a reason we could read: live and a known length are explained above, and an unknown length
+  // passes the filter (`<=?`), so what is left is the size limit
   if (r.exitCode === 0 && r.info && !r.file) return { ok: false, code: 'too-large' }
   return { ok: false, code: 'failed' }
 }
@@ -431,6 +440,9 @@ export interface YtJob {
   fraction?: number
   /** seconds left, when known */
   eta?: number
+  /** the last step (phase 'finish'): the file is being moved into the library and saved; it is kept now, so Cancel is
+   *  no longer offered (and ignored) */
+  saving?: boolean
 }
 
 /** forSong: a backing track's song (see StartArgs) */

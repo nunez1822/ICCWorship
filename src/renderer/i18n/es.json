@@ -853,7 +853,8 @@
     },
     "timingOld": "⚠ Los tiempos grabados de este canto ya no coinciden con sus diapositivas (se cambió el canto): avance a mano, o grabe los tiempos de nuevo.",
     "fromYouTube": "▶️ Desde un enlace de YouTube",
-    "youtubeVoice": "Esta grabación probablemente tiene voz. Elija «{{button}}» si quiere solo la música."
+    "youtubeVoice": "Esta grabación probablemente tiene voz. Elija «{{button}}» si quiere solo la música.",
+    "youtubeLater": "Se descargó «{{title}}». Cuando esté listo, elíjalo en «— o de la biblioteca de medios —»."
   },
   "timing": {
     "title": "Grabar tiempos",
@@ -1029,6 +1030,7 @@
       "update": "Actualizar herramientas",
       "updated": "Se actualizó la herramienta de descarga ({{version}}).",
       "updateFailed": "No se pudieron actualizar las herramientas. Revise el internet e intente de nuevo.",
+      "missing": "Falta una de las herramientas o fue modificada (a menudo por el antivirus). Se descarga de nuevo la próxima vez que use «Desde YouTube».",
       "current": "La herramienta de descarga está al día ({{version}}).",
       "remove": "Quitar herramientas",
       "confirmRemove": "¿Quitar las herramientas de YouTube? Se descargan de nuevo la próxima vez que use «Desde YouTube».",

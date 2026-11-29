@@ -11,7 +11,8 @@ All notable changes to ICCWorship are documented here. The format is based on
   only the music, and it goes into the media library to play offline. Music can go straight on to a song's backing
   track (also from the backing track window). The free tools it needs (yt-dlp, Deno, ffmpeg; about 190 MB) are
   downloaded once, the first time, checked against fingerprints in the app, and kept up to date; Settings → About →
-  YouTube tools shows or removes them. Only download songs you have permission to use.
+  YouTube tools shows or removes them, and uninstalling ICCWorship removes them too. Only download songs you have
+  permission to use.
 
 ## [1.1.0] - 2026-11-27
 

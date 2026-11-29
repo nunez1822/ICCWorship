@@ -118,12 +118,13 @@ Fixtures: `sample.mp4` (5 s color bars + tone), `sample.jpg`, `sample.mp3` (4 s 
   deleted later by itself (an unused copy stays until a later tidy-up).
 - Removing an item while **Back up now** runs doesn't fail the backup (the copy is deleted after it).
 
-## Songs from a YouTube link (TC-MED-14 … 28)
+## Songs from a YouTube link (TC-MED-14 … 30)
 
 `pnpm e2e:launch` (dev build) runs these without the internet: the tools come from a slow local server
 (`scripts/e2e/fakeTools.mjs`, about 4 MB at 1 MB/s) and a stand-in yt-dlp (`scripts/e2e/fake-ytdlp.mjs`) copies
 `sample.mp4` / `sample-stereo.mp3`. Its video id picks the scenario: `privateVid0`, `botCheck000`, `outdated000`,
-`offline0000`, `liveStream0`, `tooLong0000`, `slowSong000` (about 60 s), `stillOld000` (outdated every time); any other
+`offline0000`, `liveStream0`, `tooLong0000`, `slowSong000` (about 60 s), `stillOld000` (outdated every time),
+`noLength000`, `isLiveOnly0`, `webmOnly000` (see TC-MED-29); any other
 11-character id downloads normally. An empty file `.e2e-data/.fake-tools/refuse-update` makes the tools server refuse
 the newest yt-dlp (403, like GitHub's rate limit) until it is deleted.
 Not available with `--packaged` (a packaged app ignores the test switches).
@@ -261,3 +262,25 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 - 2: toast "The tools couldn't be updated. Check the internet and try again."
 - 3: the update works this time (Settings shows `yt-dlp 2099.01.01`), the download is tried again and still ends with
   the same "YouTube changed something…" message.
+
+### TC-MED-29 · Unusual videos: no length, live without saying so, only a WebM  `P2`
+**Steps**
+1. Download `https://youtu.be/noLength000` (music).
+2. Download `https://youtu.be/isLiveOnly0` (video).
+3. Download `https://youtu.be/webmOnly000` (video).
+**Expected**
+- 1: it downloads like any other song: card "Canto sin duración". Never "The file is too large."
+- 2: "It's a live stream or a premiere. Come back when it has finished." Never "The file is too large." No card.
+- 3: it downloads: a video card whose file is `media/<id>.mp4` (never "The download didn't work…" after the whole
+  download).
+
+### TC-MED-30 · Cancel no longer applies once the file is being saved  `P2` (manual)
+**Pre:** a data folder big enough for **Back up now** to take a minute (or a slow backup target).
+**Steps**
+1. Start `https://youtu.be/slowSong000` (music). Just before it ends, Settings → Backup → **Back up now**.
+2. While the dialog says "Finishing…" (the save waits for the backup), press **⏹ Cancel**.
+3. Repeat, and this time let the backup end without pressing anything.
+**Expected**
+- 2: the download ends as canceled: no card, no "Added" toast, nothing new in `.e2e-data/media/`.
+- 3: as the file is moved into the library, **⏹ Cancel** disappears from the dialog (the download is kept now); then
+  "Added: …" and the card appears.

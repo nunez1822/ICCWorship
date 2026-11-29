@@ -149,7 +149,8 @@ the music. It goes into the media library like any other file, so it plays durin
 
 - The first time, ICCWorship downloads the free tools that do the work (yt-dlp, Deno and ffmpeg, about 190 MB)
   from their own GitHub releases and checks each file against a fingerprint written in the app. They are not part
-  of the installer; **Settings → About → YouTube tools** shows them and can remove them.
+  of the installer; **Settings → About → YouTube tools** shows them and can remove them, and uninstalling
+  ICCWorship removes them too.
 - **Permission is your church's responsibility.** YouTube's terms allow downloading only with the rights holder's
   permission. Ask the artist or the uploader, or use licensed sources such as CCLI SongSelect lyric videos,
   WorshipHouse Media or MultiTracks, which is also what ProPresenter and EasyWorship recommend.
