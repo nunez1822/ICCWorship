@@ -37,6 +37,7 @@ export type YtErrorCode =
   | 'blocked'
   | 'read-only'
   | 'busy'
+  | 'tools-busy'
   | 'canceled'
   | 'failed'
 
@@ -55,6 +56,7 @@ export const YT_ERROR_CODES: readonly YtErrorCode[] = [
   'blocked',
   'read-only',
   'busy',
+  'tools-busy',
   'canceled',
   'failed'
 ]
@@ -84,16 +86,19 @@ const LINK_IN_TEXT = /(?<![a-z0-9.-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube
  * The video a pasted text points to. Lenient on purpose (volunteers paste from WhatsApp, the YouTube app's share
  * sheet, a browser): the first YouTube address in the text, with or without https://, from youtube.com / m. / music.
  * / youtu.be / youtube-nocookie.com, as watch?v=, youtu.be/<id>, shorts/, live/ or embed/. Tracking parts (si=, t=,
- * pp=, feature=) are ignored; a playlist part is dropped (only this song is downloaded: `droppedList`).
+ * pp=, feature=) are ignored; a playlist part is dropped (only this song is downloaded: `droppedList`). Punctuation
+ * right after the link belongs to the sentence, not the link ("…: https://youtu.be/<id>.", "(https://youtu.be/<id>)").
  */
 export function extractYouTubeLink(text: unknown): LinkResult {
   if (typeof text !== 'string' || !text.trim()) return { ok: false, reason: 'empty' }
   if (text.length > MAX_LINK_TEXT) return { ok: false, reason: 'not-youtube' }
   const m = LINK_IN_TEXT.exec(text)
   if (!m) return { ok: false, reason: 'not-youtube' }
+  // (never - or _: both can end a video id)
+  const link = m[0].replace(/[.,;:!?¡¿)\]}…]+$/u, '')
   let url: URL
   try {
-    url = new URL(/^https?:\/\//i.test(m[0]) ? m[0] : `https://${m[0]}`)
+    url = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`)
   } catch {
     return { ok: false, reason: 'not-youtube' }
   }

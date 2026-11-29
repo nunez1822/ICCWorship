@@ -45,6 +45,23 @@ describe('extractYouTubeLink', () => {
     expect(ok(`  https://www.youtube.com/watch?v=${ID}\n`)).toBe(ID)
     expect(ok(`«https://youtu.be/${ID}»`)).toBe(ID)
   })
+  it('leaves out the punctuation that ends the sentence around the link', () => {
+    for (const t of [
+      `Este es el canto: https://youtu.be/${ID}.`,
+      `(https://youtu.be/${ID})`,
+      `https://www.youtube.com/watch?v=${ID}, el de ayer`,
+      `¡Miren! https://youtu.be/${ID}!!`,
+      `https://www.youtube.com/watch?v=${ID}&t=30s.`,
+      `https://youtube.com/shorts/${ID}…`,
+      `[https://youtu.be/${ID}];`
+    ])
+      expect(ok(t), t).toBe(ID)
+    // an id may end in - or _: those stay
+    expect(ok('https://youtu.be/abcdefghij-.')).toBe('abcdefghij-')
+    expect(ok('https://youtu.be/abcdefghij_')).toBe('abcdefghij_')
+    // a longer token is still not an id
+    expect(ok(`https://youtu.be/${ID}xyz.`)).toBe('not-video')
+  })
   it('drops a playlist part and says so; a playlist alone is not one song', () => {
     expect(extractYouTubeLink(`https://www.youtube.com/watch?v=${ID}&list=PL123&index=4`)).toEqual({ ok: true, id: ID, droppedList: true })
     expect(extractYouTubeLink(`https://youtu.be/${ID}`)).toEqual({ ok: true, id: ID, droppedList: false })

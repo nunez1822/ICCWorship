@@ -157,9 +157,11 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 **Steps**
 1. In the YouTube dialog, paste `Miren este canto: youtu.be/aB3_dE-5gH7?si=abc&list=PL1 🙏`.
 2. Paste `https://www.youtube.com/playlist?list=PL123`, then `https://www.youtube.com/@iglesia`, then `https://vimeo.com/1`.
+3. Paste `Este es el canto: https://youtu.be/aB3_dE-5gH7.`, then `(https://www.youtube.com/watch?v=aB3_dE-5gH7),`.
 **Expected**
 - 1: "✓ YouTube link · Only this song is downloaded, not the whole list." Download is enabled once a mode is chosen.
 - 2: "This link is a playlist…", "This link is a channel…", "This isn't a YouTube link." Download stays disabled.
+- 3: both are accepted ("✓ YouTube link"): the full stop, brackets and comma around a pasted link are not part of it.
 
 ### TC-MED-17 · First-time tools download: cancel and resume  `P1`
 **Pre:** fresh data.
@@ -168,7 +170,8 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 2. Start it again.
 **Expected**
 - 1: the bar stops; no error message (canceled). `.e2e-data/.userdata/tools/` keeps a `<tool>-<hash>.download` file.
-- The dialog's note now says ICCWorship first downloads an update of its tools, with the size still to fetch.
+- The dialog's note still says it is the first time ("The first time, ICCWorship downloads some free tools…"), never
+  "an update of its free tools", and its size is what is still left to fetch (less than before the cancel).
 - Settings → About → YouTube tools says "Downloaded: n MB. The rest is downloaded the next time you use “From
   YouTube”." with **🗑️ Remove tools** right away (not "Not downloaded yet." until a restart).
 - 2: "Step 1 of 2" continues from where it stopped (the MB count doesn't start at 0) and the download completes.
@@ -274,13 +277,15 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 - 3: it downloads: a video card whose file is `media/<id>.mp4` (never "The download didn't work…" after the whole
   download).
 
-### TC-MED-30 · Cancel no longer applies once the file is being saved  `P2` (manual)
+### TC-MED-30 · Cancel while the save waits for a backup; none once the file is being saved  `P2` (manual)
 **Pre:** a data folder big enough for **Back up now** to take a minute (or a slow backup target).
 **Steps**
 1. Start `https://youtu.be/slowSong000` (music). Just before it ends, Settings → Backup → **Back up now**.
 2. While the dialog says "Finishing…" (the save waits for the backup), press **⏹ Cancel**.
 3. Repeat, and this time let the backup end without pressing anything.
 **Expected**
-- 2: the download ends as canceled: no card, no "Added" toast, nothing new in `.e2e-data/media/`.
+- 2: the download ends at once as canceled (not when the backup ends): the dialog is ready for a new download, no
+  card, no "Added" toast, and nothing new in `.e2e-data/media/` after the backup ends either. Another download can
+  start right away.
 - 3: as the file is moved into the library, **⏹ Cancel** disappears from the dialog (the download is kept now); then
   "Added: …" and the card appears.

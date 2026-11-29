@@ -107,15 +107,21 @@ function writeInstalled(t: InstalledTools): void {
 }
 
 /** what Settings and the dialog show: installed or not, versions, the room they take (partial downloads too) and
- *  how much the next download fetches first */
+ *  how much the next download still fetches first (what a cancelled download already got is resumed, not fetched) */
 export function toolsInfo(): { installed: boolean; versions: Record<string, string>; bytes: number; toFetch: number } {
   const t = readInstalled()
   const pkgs = packages()
   const needed = packagesNeeded(t, pkgs)
   const files = pkgs.flatMap((p) => p.files.map((f) => f.dest))
   let partial = 0
+  const partials = new Map<string, number>()
   try {
-    for (const n of readdirSync(toolsRoot())) if (n.endsWith('.download')) partial += statSync(join(toolsRoot(), n)).size
+    for (const n of readdirSync(toolsRoot()))
+      if (n.endsWith('.download')) {
+        const size = statSync(join(toolsRoot(), n)).size
+        partial += size
+        partials.set(n, size)
+      }
   } catch {
     /* no tools folder yet */
   }
@@ -123,7 +129,7 @@ export function toolsInfo(): { installed: boolean; versions: Record<string, stri
     installed: needed.length === 0,
     versions: { ...t.versions },
     bytes: files.reduce((n, f) => n + (t.files[f]?.size ?? 0), 0) + partial,
-    toFetch: needed.reduce((n, p) => n + p.size, 0)
+    toFetch: needed.reduce((n, p) => n + Math.max(0, p.size - (partials.get(partialName(p.id, p.sha256)) ?? 0)), 0)
   }
 }
 
@@ -281,9 +287,10 @@ export async function updateYtdlp(signal: AbortSignal, force: boolean): Promise<
   const t = readInstalled()
   const now = Date.now()
   if (!force && t.lastYtdlpCheck && now - t.lastYtdlpCheck < YTDLP_CHECK_EVERY_MS && t.lastYtdlpCheck <= now) return 'skipped'
-  t.lastYtdlpCheck = now
-  writeInstalled(t)
   try {
+    // (inside the try: helpers.json held by antivirus must not stop a download that has a working yt-dlp)
+    t.lastYtdlpCheck = now
+    writeInstalled(t)
     let release: YtdlpRelease | null
     const tt = test()
     if (tt) release = tt.latest ?? null

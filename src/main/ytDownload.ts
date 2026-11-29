@@ -77,6 +77,8 @@ const PUBLISH_EVERY_MS = 250
 
 type Busy = 'download' | 'update' | 'remove'
 let busy: Busy | null = null
+/** what to tell a request refused because something runs: another download, or Settings updating / removing the tools */
+const busyCode = (): YtErrorCode => (busy === 'download' ? 'busy' : 'tools-busy')
 let job: YtJob | null = null
 let last: YtLast | null = null
 let child: ChildProcess | null = null
@@ -377,7 +379,7 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
   }
   /** what every outcome and the job carry (a backing track's song: only that song's window takes the music on) */
   const about = { mode: a.mode, purpose: a.purpose, ...(a.forSong ? { forSong: a.forSong } : {}) }
-  if (busy) return { ok: false, at: now(), ...about, code: 'busy' }
+  if (busy) return { ok: false, at: now(), ...about, code: busyCode() }
   if (db().readOnly) return { ok: false, at: now(), ...about, code: 'read-only' }
   busy = 'download'
   abort = new AbortController()
@@ -447,11 +449,13 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     publish(true)
     const file = run.outcome.file
     const title = (run.title || '').trim() || `YouTube ${a.id}`
-    // (a running backup can hold the lock for minutes: Cancel still works while this waits)
-    const item = await withBackupLock(async () => {
-      if (signal.aborted || !job) throw new ToolsError('canceled')
+    // A running backup or restore can hold the lock for minutes: Cancel ends the download at once meanwhile (see
+    // untilCanceled); the save, still queued, then finds it cancelled and does nothing.
+    const mine = job
+    const save = withBackupLock(async () => {
+      if (signal.aborted || job !== mine) throw new ToolsError('canceled')
       // from here on the download is kept: Cancel no longer applies (the dialog hides it) and quitting waits for it
-      job.saving = true
+      mine.saving = true
       publish(true)
       let saved!: () => void
       saving = new Promise<void>((r) => (saved = r))
@@ -469,6 +473,7 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
         saved()
       }
     })
+    const item = await untilCanceled(save, signal, () => !!mine.saving)
     log.info(`youtube: download done (${a.mode}, ${Math.round(statSafe(mediaFile(toMediaUrl(item.path))) / 1e5) / 10} MB)`)
     last = { ok: true, at: now(), ...about, mediaId: item.id, title: item.name, path: item.path }
   } catch (e) {
@@ -489,6 +494,22 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
     publish(true)
   }
   return last
+}
+
+/**
+ * `p`, or a ToolsError('canceled') as soon as `signal` aborts while `p` hasn't started saving yet (`started()`): a
+ * download waiting for the backup lock ends at once on Cancel. Once the save has begun it is always waited for.
+ */
+function untilCanceled<T>(p: Promise<T>, signal: AbortSignal, started: () => boolean): Promise<T> {
+  p.catch(() => {}) // (a save that runs after nobody waits for it any more rejects with 'canceled': expected)
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      if (!started()) reject(new ToolsError('canceled'))
+    }
+    signal.addEventListener('abort', onAbort)
+    if (signal.aborted) onAbort()
+    p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
 }
 
 function statSafe(p: string | null): number {
@@ -517,7 +538,7 @@ export function cancelDownload(): void {
  * file is gone or changed (antivirus): not something the internet fixes; the next download fetches it again.
  */
 export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 'current' } | { ok: false; code: YtErrorCode | 'missing' }> {
-  if (busy) return { ok: false, code: 'busy' }
+  if (busy) return { ok: false, code: busyCode() }
   busy = 'update'
   abort = new AbortController() // so quitting stops it (stopDownloadsNow)
   const signal = abort.signal
@@ -537,7 +558,7 @@ export async function updateToolsNow(): Promise<{ ok: true; result: 'updated' | 
 
 /** Settings → "Remove tools" (refused while a download runs) */
 export async function removeToolsNow(): Promise<{ ok: true } | { ok: false; code: YtErrorCode }> {
-  if (busy) return { ok: false, code: 'busy' }
+  if (busy) return { ok: false, code: busyCode() }
   busy = 'remove'
   try {
     await tidying // (the last download's tidy-up first, so the two don't remove the same files at once)

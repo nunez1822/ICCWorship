@@ -529,6 +529,7 @@ presentations)
 2. Download any song from YouTube (TC-MED-14), then look again.
 3. **🔄 Update tools**.
 4. Start `https://youtu.be/slowSong000` and, while it runs, look at the buttons. Cancel it.
+4b. Press **🔄 Update tools** and at once (while it runs) Media → **▶️ From YouTube** → any link → **Download**.
 5. **🗑️ Remove tools** (confirm).
 **Expected**
 - 1: "Not downloaded yet." and the licences line (yt-dlp Unlicense, Deno MIT, ffmpeg GPL; not included in ICCWorship).
@@ -536,6 +537,8 @@ presentations)
 - 2: "Downloaded: 4 MB · yt-dlp 2026.11.23 · Deno 2.9.8 · ffmpeg 9.1".
 - 3: toast "The download tool was updated (2099.01.01)."; pressing it again says it is up to date.
 - 4: both buttons are disabled while a download runs.
+- 4b: "The YouTube tools are being updated or removed (Settings). Try again in a moment." with **↻ Try again** (never
+  "Another download is running"). (Hard to catch with the fast fake server: with `--real-youtube` the update takes a few seconds.)
 - 5: toast "The YouTube tools were removed."; `.e2e-data/.userdata/tools/` is gone; "Not downloaded yet." again.
 - After an app update that pins newer tools (relaunch with `--keep`: the test server makes new files), it says
   "Downloaded: … MB. The rest is downloaded the next time you use “From YouTube”." and **Remove tools** is still

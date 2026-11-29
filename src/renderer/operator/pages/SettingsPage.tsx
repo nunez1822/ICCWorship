@@ -642,7 +642,7 @@ function YouTubeTools() {
         s.toast(
           r.code === 'missing'
             ? t('youtube.settings.missing') // antivirus removed or changed a tool: the next download fetches it again
-            : r.code === 'busy' || r.code === 'no-space' || r.code === 'blocked' || r.code === 'checksum'
+            : r.code === 'busy' || r.code === 'tools-busy' || r.code === 'no-space' || r.code === 'blocked' || r.code === 'checksum'
               ? youtubeErrorText(r.code)
               : t('youtube.settings.updateFailed'),
           'err',
@@ -660,7 +660,7 @@ function YouTubeTools() {
     try {
       const r = await window.api.youtube.removeTools()
       if (r.ok) s.toast(t('youtube.settings.removed'))
-      else s.toast(r.code === 'busy' ? youtubeErrorText(r.code) : t('youtube.settings.removeFailed'), 'err', 10_000)
+      else s.toast(r.code === 'busy' || r.code === 'tools-busy' ? youtubeErrorText(r.code) : t('youtube.settings.removeFailed'), 'err', 10_000)
     } catch (e) {
       toastError(e)
     } finally {

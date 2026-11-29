@@ -14,6 +14,7 @@ import { setClientsHandler, setCommandHandler, stopServer } from './server'
 import { autoBackup, createSafetyBackup } from './backup'
 import { dataRoot } from './paths'
 import { log, setLogDataRoot } from './log'
+import { loggableError } from '@shared/loggableError'
 import { setMainLang, t } from './i18n'
 import { beforeQuit as updatesBeforeQuit, checkForUpdates } from './updates'
 import { cleanupOrphanTracks } from './tracks'
@@ -142,7 +143,7 @@ app
       endLeftoverDownload()
       sweepTools()
     } catch (e) {
-      log.warn('youtube tools: startup tidy-up failed:', e)
+      log.warn('youtube tools: startup tidy-up failed:', loggableError(e))
     }
     setMainLang(getSettings().uiLang)
     buildMenu()

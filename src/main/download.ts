@@ -12,6 +12,7 @@
 import { net, type IncomingMessage } from 'electron'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, statSync, unlinkSync } from 'node:fs'
+import type { Readable } from 'node:stream'
 import { isAllowedDownloadUrl } from '@shared/ytHelpers'
 
 export type DownloadErrorCode = 'offline' | 'checksum' | 'too-large' | 'refused' | 'stalled' | 'canceled' | 'no-space' | 'blocked'
@@ -186,7 +187,8 @@ const remove = (p: string) => {
 /**
  * Download `url` to `dest`, resuming a partial `dest` from an earlier attempt, and check it is exactly `size` bytes
  * with this SHA-256. A wrong file is deleted (DownloadError 'checksum'); a dropped connection or Cancel keeps the
- * partial file for next time. `onProgress(bytes)` reports the bytes there so far.
+ * partial file for next time. A partial file the server won't resume (416) is dropped and fetched again from the
+ * start. `onProgress(bytes)` reports the bytes there so far.
  */
 export async function downloadFile(opts: {
   url: string
@@ -207,10 +209,10 @@ export async function downloadFile(opts: {
     const o = await open(url, have ? { Range: `bytes=${have}-` } : {}, signal, testOrigin)
     const status = o.res.statusCode
     if (status === 416) {
-      // the partial file doesn't fit the server's file: start again next time
+      // the partial file doesn't fit the server's file: start again, now (once: without a Range there is no 416)
       o.close()
       remove(dest)
-      throw new DownloadError('offline')
+      return downloadFile(opts)
     }
     if (status === 200) have = 0 // the server sent the whole file instead of the rest
     else if (status !== 206 || !have) {
@@ -232,7 +234,14 @@ export async function downloadFile(opts: {
         readBody(o, signal, (b) => {
           n += b.length
           if (n > size) throw new DownloadError('too-large')
-          out.write(b)
+          // the disk is slower than the network (a portable app on a USB stick): wait for it, rather than holding
+          // the rest of a 120 MB file in main's memory
+          if (!out.write(b)) {
+            // (Electron's IncomingMessage is a Readable at run time, with real flow control; its typings say less)
+            const body = o.res as unknown as Readable
+            body.pause()
+            out.once('drain', () => body.resume())
+          }
           opts.onProgress?.(n)
         }),
         writeError

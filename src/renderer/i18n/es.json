@@ -1018,6 +1018,7 @@
       "blocked": "Windows bloqueó la herramienta de descarga (antivirus). Descargue las herramientas de nuevo; si se repite, pida ayuda a quien administra esta computadora.",
       "read-only": "Los datos están abiertos solo para lectura: ahora no se puede agregar nada.",
       "busy": "Hay otra descarga en curso. Espere a que termine.",
+      "tools-busy": "Se están actualizando o quitando las herramientas de YouTube (Ajustes). Intente de nuevo en un momento.",
       "canceled": "Descarga cancelada.",
       "failed": "La descarga no funcionó. Intente de nuevo; si sigue fallando, pruebe con otro enlace."
     },

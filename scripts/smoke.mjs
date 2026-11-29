@@ -579,7 +579,13 @@ try {
     const items = await op.evaluate(() => window.api.db.list('media'))
     const item = r.ok ? items.find((m) => m.id === r.mediaId) : undefined
     const ok = !!item && item.kind === 'audio' && existsSync(join(data, item.path)) && item.source === 'https://www.youtube.com/watch?v=sMoKeTest01'
-    const leftovers = readdirSync(join(data, '.userdata', 'tools', 'downloads'))
+    // (main removes the working folder in the background after the outcome: give it a moment)
+    const downloads = join(data, '.userdata', 'tools', 'downloads')
+    let leftovers = readdirSync(downloads)
+    for (let i = 0; i < 50 && leftovers.length; i++) {
+      await sleep(100)
+      leftovers = readdirSync(downloads)
+    }
     console.log('song from a YouTube link (local tools + stand-in yt-dlp):', ok && !leftovers.length ? '✓' : `✗ ${JSON.stringify({ r, leftovers })}`)
     if (!ok || leftovers.length) errors.push('YouTube download failed')
   }

@@ -10,7 +10,7 @@ const mb = (bytes = 0) => Math.round(bytes / 1e6)
 const clock = (sec?: number) => (sec === undefined ? '' : `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`)
 
 /** what one more try can fix (the others need another link, another day, or an app update) */
-const RETRY: YtErrorCode[] = ['offline', 'sign-in', 'failed', 'no-space', 'checksum']
+const RETRY: YtErrorCode[] = ['offline', 'sign-in', 'failed', 'no-space', 'checksum', 'tools-busy']
 
 /**
  * "From YouTube" (ADR 0009): paste a link, choose the video (its lyrics are on it) or only the music, download.
@@ -98,7 +98,7 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
       openedAt.current = Math.min(openedAt.current, Date.now())
       const r = await window.api.youtube.start({ link, mode, purpose, ...(p.forSong ? { forSong: p.forSong } : {}) })
       // a download that ran is followed above (youtube:progress); these never started one
-      if (!r.ok && (r.code === 'bad-link' || r.code === 'busy' || r.code === 'read-only') && mounted.current) setError(r.code)
+      if (!r.ok && (r.code === 'bad-link' || r.code === 'busy' || r.code === 'tools-busy' || r.code === 'read-only') && mounted.current) setError(r.code)
     } catch {
       if (mounted.current) setError('failed')
     } finally {
@@ -110,7 +110,7 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
   const toolsAgain = async () => {
     const r = await window.api.youtube.removeTools()
     if (!r.ok) {
-      if (r.code === 'busy') return setError('busy')
+      if (r.code === 'busy' || r.code === 'tools-busy') return setError(r.code)
       // a tools file still in use (a program still ending, antivirus): say that; the button stays, to try again
       s.toast(t('youtube.settings.removeFailed'), 'err', 10_000)
       return
@@ -208,7 +208,11 @@ export function YouTubeModal(p: { onClose: () => void; lockMode?: YtMode; purpos
           <span>⚖️ {t('youtube.permission')}</span>
           <span>🌐 {t('youtube.internet')}</span>
           {!!tools?.toFetch && !job && (
-            <span>🧰 {t(tools.bytes ? 'youtube.toolsUpdate' : 'youtube.firstTime', { mb: Math.max(1, Math.round(tools.toFetch / 1e7) * 10) })}</span>
+            // first time until a tool was ever installed (a cancelled first download only leaves partial files)
+            <span>
+              🧰{' '}
+              {t(Object.keys(tools.versions).length ? 'youtube.toolsUpdate' : 'youtube.firstTime', { mb: Math.max(1, Math.round(tools.toFetch / 1e7) * 10) })}
+            </span>
           )}
         </div>
 

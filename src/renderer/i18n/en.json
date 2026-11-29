@@ -1018,6 +1018,7 @@
       "blocked": "Windows blocked the download tool (antivirus). Download the tools again; if it keeps happening, ask whoever looks after this computer.",
       "read-only": "The data is open read-only: nothing can be added now.",
       "busy": "Another download is running. Wait for it to finish.",
+      "tools-busy": "The YouTube tools are being updated or removed (Settings). Try again in a moment.",
       "canceled": "Download canceled.",
       "failed": "The download didn't work. Try again; if it keeps failing, try another link."
     },
