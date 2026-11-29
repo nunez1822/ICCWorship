@@ -3,7 +3,9 @@ import type { BibleVersionInfo, LiveState, MediaItem, Person, PrayerRequest, Pre
 import i18n from '../i18n'
 import { localDate } from '@shared/dates'
 import { loggableError } from '@shared/loggableError'
-import { normalizeTrack } from '@shared/tracks'
+import { MAX_MINUTES, normalizeTrack } from '@shared/tracks'
+import { MAX_LIBRARY_SECONDS, type YtLast, type YtStatus } from '@shared/ytDownload'
+import { makeThumb } from '../lib/media'
 
 export type Page = 'live' | 'plans' | 'songs' | 'bible' | 'media' | 'themes' | 'people' | 'reports' | 'settings'
 
@@ -36,8 +38,11 @@ interface AppState {
   selectedItemId?: string
   outputOpen: boolean
   toasts: Toast[]
-  /** request from another page to open an editor (e.g. edit song from Live) */
-  focus?: { page: Page; id: string }
+  /** request from another page to open an editor (e.g. edit song from Live). `track`: open the song's backing
+   *  track window with this file (music downloaded from YouTube); `pickSong`: ask which song a media item is for */
+  focus?: { page: Page; id: string; track?: { url: string; name: string }; pickSong?: boolean }
+  /** songs from a YouTube link: the download running in main, or how the last one ended (see ytDownload.ts) */
+  youtube: YtStatus | null
 
   load: () => Promise<void>
   setPage: (p: Page, focusId?: string) => void
@@ -101,10 +106,11 @@ export const useApp = create<AppState>((set, get) => ({
   progress: undefined,
   outputOpen: false,
   toasts: [],
+  youtube: null,
 
   async load() {
     const api = window.api
-    const [settings, songs, plans, media, presentations, themes, people, teams, prayer, bibles, live, out] = await Promise.all([
+    const [settings, songs, plans, media, presentations, themes, people, teams, prayer, bibles, live, out, youtube] = await Promise.all([
       api.settings.get(),
       api.db.list<Song>('songs'),
       api.db.list<ServicePlan>('plans'),
@@ -116,7 +122,8 @@ export const useApp = create<AppState>((set, get) => ({
       api.db.list<PrayerRequest>('prayer'),
       api.bible.versions(),
       api.live.get(),
-      api.output.status()
+      api.output.status(),
+      api.youtube.status()
     ])
     void i18n.changeLanguage(settings.uiLang)
     document.documentElement.lang = settings.uiLang
@@ -139,6 +146,7 @@ export const useApp = create<AppState>((set, get) => ({
       bibles,
       live,
       outputOpen: out.open,
+      youtube,
       // what is live, else the plan this window had selected before a reload (or a restart after a crash of this
       // window), else the next service
       activePlanId: live.planId || remembered(plans) || active?.id
@@ -146,6 +154,10 @@ export const useApp = create<AppState>((set, get) => ({
     if (!listening) {
       listening = true
       api.live.onState((s) => set({ live: s }))
+      api.youtube.onProgress((y) => {
+        set({ youtube: y })
+        youtubeEnded(y.job ? null : y.last)
+      })
       api.live.onProgress((p) => {
         const wasError = get().progress?.error
         set({ progress: p })
@@ -203,6 +215,8 @@ export const useApp = create<AppState>((set, get) => ({
     }
     // data written by a newer ICCWorship: shown as a banner (App)
     set({ dataStatus: await api.app.dataStatus() })
+    // a YouTube download that ended while this window was reloading or restarting: finish it here
+    if (!youtube.job) youtubeEnded(youtube.last)
     // this window was restarted after a crash or a freeze: what the operator has to know
     for (const n of await api.app.notices()) {
       if (n === 'portableFallback') get().toast(i18n.t('data.portableFallback'), 'err', 30_000)
@@ -370,4 +384,66 @@ export const t = (key: string, opts?: Record<string, unknown>): string => i18n.t
 export async function installUpdate(toast: AppState['toast']): Promise<void> {
   const r = await window.api.app.installUpdate()
   if (!r.ok) toast(i18n.t(r.error === 'live' ? 'updates.notWhileLive' : r.error === 'off' ? 'updates.turnedOff' : 'updates.notReady'), 'err', 10_000)
+}
+
+/* ------------------------------ songs from a YouTube link ------------------------------ */
+
+/** the YouTube dialogs open now: they show the outcome themselves (no toast then, except "Added") */
+export const youtubeDialogs = { open: 0 }
+
+const YT_DONE_KEY = 'youtubeHandledAt'
+function handledAt(): number {
+  try {
+    return Number(sessionStorage.getItem(YT_DONE_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+/** the message for a download that failed (the too-long one names the limit) */
+export function youtubeErrorText(code: string, purpose: 'library' | 'track' = 'library'): string {
+  const max = purpose === 'track' ? MAX_MINUTES : MAX_LIBRARY_SECONDS / 60
+  return i18n.t(`youtube.err.${code}`, { max })
+}
+
+/**
+ * A download ended (in main, which already saved the media item): once per download, even across a reload of this
+ * window — read the library again, give a video its thumbnail, select it on the Media page and say so. Music
+ * offers to become a song's backing track. A failure is a toast unless a YouTube dialog is open (it shows it).
+ */
+function youtubeEnded(last: YtLast | null): void {
+  if (!last || last.at <= handledAt() || Date.now() - last.at > 10 * 60_000) return
+  try {
+    sessionStorage.setItem(YT_DONE_KEY, String(last.at))
+  } catch {
+    // storage blocked: it may be announced again after a reload, which is harmless
+  }
+  const { toast } = useApp.getState()
+  if (!last.ok) {
+    if (youtubeDialogs.open === 0 && last.code !== 'canceled') toast(youtubeErrorText(last.code, last.purpose), 'err', 15_000)
+    return
+  }
+  void (async () => {
+    const st = useApp.getState()
+    await st.reload('media')
+    const item = useApp.getState().media.find((m) => m.id === last.mediaId)
+    if (item?.kind === 'video' && !item.thumb) {
+      const thumb = await makeThumb(item.path, 'video').catch(() => undefined)
+      if (thumb)
+        await useApp
+          .getState()
+          .save('media', { ...item, thumb })
+          .catch(() => {})
+    }
+    if (useApp.getState().page === 'media') useApp.setState({ focus: { page: 'media', id: last.mediaId } })
+    toast(
+      i18n.t('youtube.added', { title: last.title }),
+      'ok',
+      10_000,
+      // music: on to a song's backing track (asked for when it came from the backing track window, which is gone)
+      last.mode === 'audio' && (last.purpose === 'library' || youtubeDialogs.open === 0)
+        ? { label: i18n.t('youtube.useAsTrack'), run: () => useApp.setState({ page: 'media', focus: { page: 'media', id: last.mediaId, pickSong: true } }) }
+        : undefined
+    )
+  })()
 }

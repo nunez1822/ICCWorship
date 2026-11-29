@@ -353,7 +353,7 @@
   },
   "media": {
     "confirmRemovePres": "¿Quitarlo de ICCWorship? (El archivo no se borra.)",
-    "dropHelpLinked": "Funcionan MP4, MOV, WebM, JPG, PNG, MP3 y WAV. Los archivos se quedan donde están — no se copian (Ajustes → Copia de seguridad).",
+    "dropHelpLinked": "Funcionan MP4, MOV, WebM, JPG, PNG, MP3, M4A, Opus y WAV. Los archivos se quedan donde están — no se copian (Ajustes → Copia de seguridad).",
     "copyFailed": "No se pudo copiar “{{name}}” a la biblioteca: enlaza al archivo original.",
     "copyNoSpace": "No hay espacio libre suficiente para guardar una copia de “{{name}}”: enlaza al archivo original.",
     "copying": "Copiando a la biblioteca:",
@@ -388,7 +388,7 @@
     "remove": "Quitar de la biblioteca",
     "confirmRemove": "¿Quitarlo de ICCWorship? Su copia en la biblioteca de medios también se borra, salvo que la use una diapositiva de un plan, el logo o la pantalla. Su archivo original nunca se toca.",
     "dropTitle": "Arrastre aquí videos, imágenes o música",
-    "dropHelp": "Funcionan MP4, MOV, WebM, JPG, PNG, MP3 y WAV. ICCWorship guarda su propia copia (va en sus copias de seguridad); su archivo original nunca se toca.",
+    "dropHelp": "Funcionan MP4, MOV, WebM, JPG, PNG, MP3, M4A, Opus y WAV. ICCWorship guarda su propia copia (va en sus copias de seguridad); su archivo original nunca se toca.",
     "empty": "La biblioteca de medios está vacía. Agregue archivos en la página Medios.",
     "noPresentations": "Aún no hay presentaciones. Importe una en la página Medios.",
     "converters": "Importar PowerPoint",
@@ -650,7 +650,7 @@
     "f3": "🗓️ Planee el servicio, organice al equipo, imprima el programa",
     "f4": "🎬 Videos, imágenes, PowerPoint y PDF",
     "f5": "📱 Controle las diapositivas desde su teléfono; pantalla para músicos",
-    "f6": "💾 Funciona sin internet. Copias automáticas diarias",
+    "f6": "💾 El servicio funciona sin internet. Copias automáticas diarias",
     "churchPlaceholder": "p. ej. Iglesia Cristiana Central",
     "tip": "Consejo: presione ? en cualquier momento para ver los atajos de teclado. Hay un servicio de ejemplo con himnos listo para probar.",
     "start": "Comenzar"
@@ -851,7 +851,9 @@
       "little": "ℹ Había poco en el centro de esta grabación: la voz puede seguir escuchándose. Pruebe «Más».",
       "almostAll": "⚠ Casi todo estaba en el centro de esta grabación: la pista puede sonar pobre. Pruebe «Menos»."
     },
-    "timingOld": "⚠ Los tiempos grabados de este canto ya no coinciden con sus diapositivas (se cambió el canto): avance a mano, o grabe los tiempos de nuevo."
+    "timingOld": "⚠ Los tiempos grabados de este canto ya no coinciden con sus diapositivas (se cambió el canto): avance a mano, o grabe los tiempos de nuevo.",
+    "fromYouTube": "▶️ Desde un enlace de YouTube",
+    "youtubeVoice": "Esta grabación probablemente tiene voz. Elija «No — quitar la voz» si quiere solo la música."
   },
   "timing": {
     "title": "Grabar tiempos",
@@ -951,5 +953,80 @@
     "actPlan": "Abrir plan",
     "actBackup": "Hacer copia ahora",
     "actFailed": "No funcionó. Inténtelo de nuevo o abra Ajustes → Pantallas."
+  },
+  "youtube": {
+    "button": "Desde YouTube",
+    "title": "Un canto desde YouTube",
+    "linkLabel": "Pegue el enlace de YouTube",
+    "linkPlaceholder": "https://youtu.be/…",
+    "linkOk": "✓ Enlace de YouTube",
+    "link": {
+      "not-youtube": "Esto no es un enlace de YouTube.",
+      "not-video": "Este enlace de YouTube no es un video. Abra el canto en YouTube y copie su enlace.",
+      "playlist": "Este enlace es de una lista. Abra el canto que quiere y copie su enlace.",
+      "channel": "Este enlace es de un canal. Abra el canto que quiere y copie su enlace."
+    },
+    "droppedList": "Solo se descarga este canto, no la lista.",
+    "modeVideo": "🎬 Mostrar el video",
+    "modeVideoHelp": "Ya trae la letra",
+    "modeAudio": "🎵 Solo la música",
+    "modeAudioHelp": "Para cantar con mis diapositivas",
+    "audioTip": "Consejo: busque «pista» o «instrumental» en YouTube para una versión sin voz.",
+    "permission": "Descargue solo canciones que tiene permiso de usar (por ejemplo, si el artista lo permite).",
+    "internet": "Necesita internet. Hágalo antes del servicio, no durante.",
+    "firstTime": "La primera vez ICCWorship descarga unas herramientas gratuitas (unos {{mb}} MB: de 5 a 20 minutos con Wi-Fi lenta). Solo una vez.",
+    "download": "Descargar",
+    "step": {
+      "tools": "Paso 1 de 2: preparando (solo la primera vez) — {{done}} de {{total}} MB",
+      "update": "Revisando que la herramienta de descarga esté al día…",
+      "download": "Paso 2 de 2: descargando…",
+      "finish": "Terminando…"
+    },
+    "etaMin_one": "falta {{count}} min",
+    "etaMin_other": "faltan unos {{count}} min",
+    "etaSoon": "falta menos de un minuto",
+    "keepsGoing": "Puede cerrar esta ventana: la descarga sigue.",
+    "pill": "YouTube {{pct}}",
+    "added": "Agregado: «{{title}}»",
+    "useAsTrack": "🎵 Usar como pista de un canto…",
+    "pickSong": "¿De qué canto es esta música?",
+    "pickSongHelp": "Se abre la ventana de la pista con esta música, donde también puede quitar la voz.",
+    "noSongs": "Todavía no hay cantos: agregue primero el canto (con su letra) en Cantos.",
+    "already": "Ya está en su biblioteca: «{{name}}».",
+    "showIt": "Mostrarlo",
+    "downloadAgain": "Descargar de nuevo",
+    "duringService": "Puede que haya un servicio en curso. Descargar usa el internet y la computadora. ¿Descargar ahora de todos modos?",
+    "retry": "Reintentar",
+    "getToolsAgain": "Descargar las herramientas de nuevo",
+    "err": {
+      "bad-link": "Ese no es un enlace a un video de YouTube.",
+      "offline": "No hay conexión a internet. Revise la Wi-Fi e intente de nuevo.",
+      "unavailable": "YouTube dice que este video no está disponible (privado, eliminado o bloqueado en este país).",
+      "sign-in": "YouTube pidió confirmar que no es un robot. Pasa a veces: intente en una hora o con otra conexión (por ejemplo, los datos del teléfono).",
+      "live": "Es una transmisión en vivo o un estreno. Vuelva cuando haya terminado.",
+      "too-long": "Dura más de {{max}} minutos. ICCWorship descarga cantos, no servicios completos.",
+      "too-large": "El archivo es demasiado grande.",
+      "no-space": "No hay suficiente espacio libre en esta computadora.",
+      "outdated": "YouTube cambió algo y la herramienta de descarga todavía no puede seguirlo. Intente mañana; si sigue pasando, actualice ICCWorship.",
+      "checksum": "Las herramientas descargadas no son las que ICCWorship espera. Intente más tarde, o actualice ICCWorship.",
+      "blocked": "Windows bloqueó la herramienta de descarga (antivirus). Descargue las herramientas de nuevo; si se repite, pida ayuda a quien administra esta computadora.",
+      "read-only": "Los datos están abiertos solo para lectura: ahora no se puede agregar nada.",
+      "busy": "Hay otra descarga en curso. Espere a que termine.",
+      "canceled": "Descarga cancelada.",
+      "failed": "La descarga no funcionó. Intente de nuevo; si sigue fallando, pruebe con otro enlace."
+    },
+    "settings": {
+      "title": "Herramientas de YouTube",
+      "help": "Herramientas gratuitas para descargar cantos de YouTube (yt-dlp, Deno y ffmpeg). Se descargan la primera vez que usa «Desde YouTube».",
+      "notInstalled": "Todavía no se han descargado.",
+      "installed": "Descargadas: {{mb}} MB · yt-dlp {{ytdlp}} · Deno {{deno}} · ffmpeg {{ffmpeg}}",
+      "update": "Actualizar herramientas",
+      "updated": "Se actualizó la herramienta de descarga ({{version}}).",
+      "current": "La herramienta de descarga está al día ({{version}}).",
+      "remove": "Quitar herramientas",
+      "confirmRemove": "¿Quitar las herramientas de YouTube? Se descargan de nuevo la próxima vez que use «Desde YouTube».",
+      "removed": "Se quitaron las herramientas de YouTube.",
+      "licenses": "yt-dlp (Unlicense), Deno (MIT) y ffmpeg (GPL) son software libre de sus propios proyectos, descargados de GitHub. ICCWorship no los incluye."
+    }
   }
 }

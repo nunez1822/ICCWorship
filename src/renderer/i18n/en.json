@@ -353,7 +353,7 @@
   },
   "media": {
     "confirmRemovePres": "Remove it from ICCWorship? (The file itself is not deleted.)",
-    "dropHelpLinked": "MP4, MOV, WebM, JPG, PNG, MP3 and WAV work. Files stay where they are — nothing is copied (Settings → Backup).",
+    "dropHelpLinked": "MP4, MOV, WebM, JPG, PNG, MP3, M4A, Opus and WAV work. Files stay where they are — nothing is copied (Settings → Backup).",
     "copyFailed": "“{{name}}” could not be copied into the library: it links to the original file instead.",
     "copyNoSpace": "Not enough free disk space to keep a copy of “{{name}}”: it links to the original file instead.",
     "copying": "Copying into the library:",
@@ -388,7 +388,7 @@
     "remove": "Remove from library",
     "confirmRemove": "Remove it from ICCWorship? Its copy in the media library is deleted too, unless a plan slide, the logo or the screen still uses it. Your original file is never touched.",
     "dropTitle": "Drag videos, images or music here",
-    "dropHelp": "MP4, MOV, WebM, JPG, PNG, MP3 and WAV work. ICCWorship keeps its own copy (it goes in your backups); your original file is never touched.",
+    "dropHelp": "MP4, MOV, WebM, JPG, PNG, MP3, M4A, Opus and WAV work. ICCWorship keeps its own copy (it goes in your backups); your original file is never touched.",
     "empty": "The media library is empty. Add files on the Media page.",
     "noPresentations": "No presentations yet. Import one on the Media page.",
     "converters": "PowerPoint import",
@@ -650,7 +650,7 @@
     "f3": "🗓️ Plan the service, schedule the team, print the run sheet",
     "f4": "🎬 Videos, images, PowerPoint and PDF",
     "f5": "📱 Control slides from your phone; stage display for musicians",
-    "f6": "💾 Works offline. Daily automatic backups",
+    "f6": "💾 Runs the service offline. Daily automatic backups",
     "churchPlaceholder": "e.g. Iglesia Cristiana Central",
     "tip": "Tip: press ? at any time to see the keyboard shortcuts. A sample service with hymns is ready for you to try.",
     "start": "Start"
@@ -851,7 +851,9 @@
       "little": "ℹ Little was in the center of this recording: the voice may still be heard. Try “More”.",
       "almostAll": "⚠ Nearly everything was in the center of this recording: the track may sound thin. Try “Less”."
     },
-    "timingOld": "⚠ This song's recorded timing no longer fits its slides (the song was changed): advance by hand, or record the timing again."
+    "timingOld": "⚠ This song's recorded timing no longer fits its slides (the song was changed): advance by hand, or record the timing again.",
+    "fromYouTube": "▶️ From a YouTube link",
+    "youtubeVoice": "This recording probably has singing. Choose “No — remove the voice” if you want only the music."
   },
   "timing": {
     "title": "Record timing",
@@ -951,5 +953,80 @@
     "actPlan": "Open plan",
     "actBackup": "Back up now",
     "actFailed": "That didn't work. Try again, or open Settings → Screens."
+  },
+  "youtube": {
+    "button": "From YouTube",
+    "title": "A song from YouTube",
+    "linkLabel": "Paste the YouTube link",
+    "linkPlaceholder": "https://youtu.be/…",
+    "linkOk": "✓ YouTube link",
+    "link": {
+      "not-youtube": "This isn't a YouTube link.",
+      "not-video": "This YouTube link isn't a video. Open the song on YouTube and copy its link.",
+      "playlist": "This link is a playlist. Open the song you want and copy its link.",
+      "channel": "This link is a channel. Open the song you want and copy its link."
+    },
+    "droppedList": "Only this song is downloaded, not the whole list.",
+    "modeVideo": "🎬 Show the video",
+    "modeVideoHelp": "It already has the lyrics on it",
+    "modeAudio": "🎵 Music only",
+    "modeAudioHelp": "To sing with my own slides",
+    "audioTip": "Tip: search YouTube for “instrumental” or “backing track” to find a version without singing.",
+    "permission": "Only download songs you have permission to use (for example, when the artist allows it).",
+    "internet": "Needs the internet. Do it before the service, not during it.",
+    "firstTime": "The first time, ICCWorship downloads some free tools (about {{mb}} MB: 5 to 20 minutes on slow Wi-Fi). Only once.",
+    "download": "Download",
+    "step": {
+      "tools": "Step 1 of 2: getting ready (first time only) — {{done}} of {{total}} MB",
+      "update": "Checking the download tool is up to date…",
+      "download": "Step 2 of 2: downloading…",
+      "finish": "Finishing…"
+    },
+    "etaMin_one": "about {{count}} min left",
+    "etaMin_other": "about {{count}} min left",
+    "etaSoon": "less than a minute left",
+    "keepsGoing": "You can close this window: the download carries on.",
+    "pill": "YouTube {{pct}}",
+    "added": "Added: “{{title}}”",
+    "useAsTrack": "🎵 Use as a song's backing track…",
+    "pickSong": "Which song is this music for?",
+    "pickSongHelp": "The backing track window opens with this music, where you can also remove the voice.",
+    "noSongs": "No songs yet: add the song (with its lyrics) in Songs first.",
+    "already": "This one is already in your library: “{{name}}”.",
+    "showIt": "Show it",
+    "downloadAgain": "Download again",
+    "duringService": "A service may be running. Downloading uses the internet and the computer. Download now anyway?",
+    "retry": "Try again",
+    "getToolsAgain": "Download the tools again",
+    "err": {
+      "bad-link": "That isn't a link to a YouTube video.",
+      "offline": "No internet connection. Check the Wi-Fi and try again.",
+      "unavailable": "YouTube says this video isn't available (private, removed or blocked in this country).",
+      "sign-in": "YouTube asked to confirm you're not a robot. It happens sometimes: try again in an hour, or on another connection (for example your phone's data).",
+      "live": "It's a live stream or a premiere. Come back when it has finished.",
+      "too-long": "It's longer than {{max}} minutes. ICCWorship downloads songs, not whole services.",
+      "too-large": "The file is too large.",
+      "no-space": "There isn't enough free space on this computer.",
+      "outdated": "YouTube changed something and the download tool can't follow yet. Try again tomorrow; if it keeps happening, update ICCWorship.",
+      "checksum": "The downloaded tools aren't what ICCWorship expects. Try again later, or update ICCWorship.",
+      "blocked": "Windows blocked the download tool (antivirus). Download the tools again; if it keeps happening, ask whoever looks after this computer.",
+      "read-only": "The data is open read-only: nothing can be added now.",
+      "busy": "Another download is running. Wait for it to finish.",
+      "canceled": "Download canceled.",
+      "failed": "The download didn't work. Try again; if it keeps failing, try another link."
+    },
+    "settings": {
+      "title": "YouTube tools",
+      "help": "Free tools used to download songs from YouTube (yt-dlp, Deno and ffmpeg). They are fetched the first time you use “From YouTube”.",
+      "notInstalled": "Not downloaded yet.",
+      "installed": "Downloaded: {{mb}} MB · yt-dlp {{ytdlp}} · Deno {{deno}} · ffmpeg {{ffmpeg}}",
+      "update": "Update tools",
+      "updated": "The download tool was updated ({{version}}).",
+      "current": "The download tool is up to date ({{version}}).",
+      "remove": "Remove tools",
+      "confirmRemove": "Remove the YouTube tools? They are downloaded again the next time you use “From YouTube”.",
+      "removed": "The YouTube tools were removed.",
+      "licenses": "yt-dlp (Unlicense), Deno (MIT) and ffmpeg (GPL) are free software from their own projects, downloaded from GitHub. ICCWorship does not include them."
+    }
   }
 }

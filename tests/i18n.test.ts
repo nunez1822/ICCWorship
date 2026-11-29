@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import en from '../src/renderer/i18n/en.json'
 import es from '../src/renderer/i18n/es.json'
+import { YT_ERROR_CODES } from '@shared/ytDownload'
 
 type Tree = { [k: string]: string | Tree }
 
@@ -76,7 +77,11 @@ describe('translations', () => {
       stageQuick: ['wrap', 'slow', 'repeat', 'louder'],
       themes: ['bold', 'shadow', 'outline', 'uppercase'],
       // print.ts reads these directly (the run sheet is printed in the plan's language)
-      runSheet: ['time', 'item', 'who', 'min', 'notes', 'team', 'total', 'printed', 'position', 'person', 'status', 'track', 'missing', 'open']
+      runSheet: ['time', 'item', 'who', 'min', 'notes', 'team', 'total', 'printed', 'position', 'person', 'status', 'track', 'missing', 'open'],
+      // YouTube downloads: every error code, link problem and step has a message (src/shared/ytDownload.ts)
+      'youtube.err': [...YT_ERROR_CODES],
+      'youtube.link': ['not-youtube', 'not-video', 'playlist', 'channel'],
+      'youtube.step': ['tools', 'update', 'download', 'finish']
     }
     const missing: string[] = []
     for (const [fam, keys] of Object.entries(families)) for (const k of keys) if (!EN.has(`${fam}.${k}`)) missing.push(`${fam}.${k}`)

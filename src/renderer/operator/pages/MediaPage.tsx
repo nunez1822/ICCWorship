@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MediaItem, MediaKind, Presentation, Slide } from '@shared/types'
 import { uid } from '@shared/slides'
-import { toastError, useApp } from '../store'
+import { refuseWhileReadOnly, toastError, useApp } from '../store'
 import { activePlan, showAdhoc, syncPlanSummary, updateLive } from '../liveControl'
 import { Modal, Seg, confirmDel } from '../../components/ui'
 import { SlideView } from '../../components/SlideView'
@@ -10,6 +10,9 @@ import { usedInPlansNote } from '../../lib/planRefs'
 import { themeBackground } from '../../lib/buildSlides'
 import { AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, backgroundFromMedia, fileName, kindOf, makeThumb, toMediaUrl } from '../../lib/media'
 import { renderPdfPages } from '../../lib/pdf'
+import { songName } from '@shared/slides'
+import { filterSongs } from '../../lib/songSearch'
+import { YouTubeModal } from './media/YouTubeModal'
 
 const PRES_EXT = ['pptx', 'ppt', 'ppsx', 'pps', 'odp', 'pdf']
 
@@ -23,6 +26,8 @@ export function MediaPage() {
   const [tab, setTab] = useState<'library' | 'presentations'>('library')
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [youtube, setYoutube] = useState(false)
+  const ytJob = s.youtube?.job
 
   /** the same file imported again: Update / Keep both / Cancel (ProPresenter-style) */
   const [ask, setAsk] = useState<{ name: string; resolve: (c: 'update' | 'keep' | 'cancel') => void } | null>(null)
@@ -184,6 +189,14 @@ export function MediaPage() {
         <h1>🎬 {t('media.title')}</h1>
         <span className="spacer" />
         {busy && <span className="pill gold">⏳ {busy}</span>}
+        {ytJob && !youtube && (
+          <button className="pill gold" onClick={() => setYoutube(true)} title={ytJob.title}>
+            ⏳ {t('youtube.pill', { pct: ytJob.fraction !== undefined ? `${Math.round(ytJob.fraction * 100)}%` : '…' })}
+          </button>
+        )}
+        <button className="btn" onClick={() => refuseWhileReadOnly() || setYoutube(true)}>
+          ▶️ {t('youtube.button')}
+        </button>
         <button
           className="btn"
           onClick={async () =>
@@ -227,6 +240,14 @@ export function MediaPage() {
         </button>
       </div>
       {tab === 'library' ? <Library /> : <Presentations onReimport={(p) => void importPresentation(p.sourcePath, undefined, p.id)} />}
+      {youtube && (
+        <YouTubeModal
+          onClose={() => {
+            setYoutube(false)
+            setTab('library')
+          }}
+        />
+      )}
       {ask && (
         <Modal
           title={`⚠ ${t('media.dupTitle')}`}
@@ -258,6 +279,19 @@ function Library() {
   const [filter, setFilter] = useState<'all' | MediaKind>('all')
   const [sel, setSel] = useState<string | undefined>()
   const [missing, setMissing] = useState<Set<string>>(new Set())
+  /** the music item to put on a song as its backing track (asks which song) */
+  const [forTrack, setForTrack] = useState<MediaItem | null>(null)
+  // another part of the app asks to show an item (a YouTube download just finished, "Show it"): select it
+  const focus = s.focus
+  useEffect(() => {
+    if (focus?.page !== 'media') return
+    const m = useApp.getState().media.find((x) => x.id === focus.id)
+    if (!m) return
+    setFilter('all')
+    setSel(m.id)
+    if (focus.pickSong && m.kind === 'audio') setForTrack(m)
+    useApp.setState({ focus: undefined })
+  }, [focus])
   const list = s.media.filter((m) => filter === 'all' || m.kind === filter).sort((a, b) => b.addedAt - a.addedAt)
   const item = s.media.find((m) => m.id === sel)
 
@@ -354,6 +388,11 @@ function Library() {
               🌄 {t('media.useAsBg')}
             </button>
           )}
+          {item.kind === 'audio' && (
+            <button className="btn" onClick={() => refuseWhileReadOnly() || setForTrack(item)}>
+              {t('youtube.useAsTrack')}
+            </button>
+          )}
           <button
             className="btn ghost"
             onClick={async () => {
@@ -377,7 +416,48 @@ function Library() {
           </button>
         </div>
       )}
+      {forTrack && <PickSongModal item={forTrack} onClose={() => setForTrack(null)} />}
     </div>
+  )
+}
+
+/** "Use as a song's backing track…": which song? → that song's backing track window, with this music loaded */
+function PickSongModal({ item, onClose }: { item: MediaItem; onClose: () => void }) {
+  const { t } = useTranslation()
+  const songs = useApp((st) => st.songs)
+  const [q, setQ] = useState('')
+  // the Songs page's own search (both titles, accents ignored), alphabetical
+  const list = (q.trim() ? filterSongs(songs, q) : [...songs].sort((a, b) => songName(a).localeCompare(songName(b)))).slice(0, 50)
+  const choose = (songId: string) => {
+    useApp.setState({ page: 'songs', focus: { page: 'songs', id: songId, track: { url: toMediaUrl(item.path), name: item.name } } })
+    onClose()
+  }
+  return (
+    <Modal title={t('youtube.pickSong')} onClose={onClose}>
+      <div className="col" style={{ gap: 10, minWidth: 420 }}>
+        <div className="small muted">🎧 {item.name}</div>
+        {songs.length === 0 ? (
+          <p>{t('youtube.noSongs')}</p>
+        ) : (
+          <>
+            <input className="input" autoFocus placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="col" style={{ gap: 4, maxHeight: 320, overflowY: 'auto' }}>
+              {list.map((x) => (
+                <button key={x.id} className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => choose(x.id)}>
+                  {songName(x)}
+                  {x.track && (
+                    <span className="pill" style={{ marginLeft: 'auto' }}>
+                      🎵
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="small muted">{t('youtube.pickSongHelp')}</div>
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }
 
