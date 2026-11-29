@@ -315,19 +315,26 @@ export function removeTools(): void {
 }
 
 /**
+ * Empty the working or temp folder (no download may be running: a cancelled yt-dlp leaves the folder its program
+ * unpacks itself into, tens of MB each time). Never throws; what is still locked goes at the next start.
+ */
+export function emptyToolsFolder(d: 'downloads' | 'tmp'): void {
+  const dir = join(toolsRoot(), d)
+  try {
+    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true, maxRetries: 2 })
+  } catch {
+    /* not there, or still locked: next time */
+  }
+}
+
+/**
  * At startup (one copy of the app at a time, so no download is running): empty the working and temp folders that
  * a crash or power cut left behind, and half-unpacked files. Partial downloads (`*.download`) stay for resuming.
  * Never throws.
  */
 export function sweepTools(): void {
   const base = toolsRoot()
-  for (const d of ['downloads', 'tmp']) {
-    try {
-      for (const name of readdirSync(join(base, d))) rmSync(join(base, d, name), { recursive: true, force: true, maxRetries: 2 })
-    } catch {
-      /* not there, or still locked: next time */
-    }
-  }
+  for (const d of ['downloads', 'tmp'] as const) emptyToolsFolder(d)
   try {
     const names: string[] = []
     for (const dir of ['yt-dlp', 'deno', 'ffmpeg']) {

@@ -172,6 +172,8 @@ Not available with `--packaged` (a packaged app ignores the test switches).
 **Expected**
 - The dialog shows no error; no card is added.
 - `.e2e-data/.userdata/tools/downloads/` is empty and no `node`/`yt-dlp` process from the download is left in Task Manager.
+- With the real tools (`--real-youtube`): no `yt-dlp.exe` / `ffmpeg.exe` is left, and within about 5 s
+  `.userdata/tools/tmp/` is empty too (a cancelled yt-dlp leaves the folder it unpacks itself into).
 
 ### TC-MED-19 · Close the dialog while it downloads  `P2`
 **Steps**

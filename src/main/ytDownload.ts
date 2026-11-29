@@ -45,7 +45,20 @@ import { log } from './log'
 import { moveIntoLibrary } from './mediaLibrary'
 import { dataRoot } from './paths'
 import { within } from './pathGuard'
-import { denoPath, ffmpegDir, installTools, removeTools, toolsInfo, toolsRoot, toolsSubdir, ToolsError, updateYtdlp, verifyTools, ytdlpPath } from './ytHelpers'
+import {
+  denoPath,
+  emptyToolsFolder,
+  ffmpegDir,
+  installTools,
+  removeTools,
+  toolsInfo,
+  toolsRoot,
+  toolsSubdir,
+  ToolsError,
+  updateYtdlp,
+  verifyTools,
+  ytdlpPath
+} from './ytHelpers'
 
 /**
  * ICCWORSHIP_TEST_YTDLP (development and e2e runs only; a packaged app ignores it): a script run instead of yt-dlp
@@ -383,6 +396,12 @@ export async function startDownload(raw: unknown): Promise<YtLast> {
   } finally {
     powerSaveBlocker.stop(blocker)
     cleanWork(work)
+    // nothing of ours runs now: what a cancelled yt-dlp left in its temp folder can go (once its inner process has
+    // let go of the files: yt-dlp.exe is two processes, and the second one may still be ending)
+    emptyToolsFolder('tmp')
+    setTimeout(() => {
+      if (!busy) emptyToolsFolder('tmp')
+    }, 5000).unref()
     busy = null
     job = null
     abort = null
