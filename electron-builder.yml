@@ -33,8 +33,10 @@ publish:
   releaseType: release
 # Electron fuses: switch off ways to run the packaged app as something else (a plain Node.js, an inspector
 # target) and make it refuse a tampered app.asar. scripts/packaged-check.mjs (CI + release) verifies them and that
-# the packaged app still starts. Nothing in the app uses ELECTRON_RUN_AS_NODE / process.fork, NODE_OPTIONS or
-# --inspect. The CDP port used by the e2e and packaged checks (--remote-debugging-port) is Chromium's, not Node's.
+# the packaged app still starts. Nothing in the packaged app uses ELECTRON_RUN_AS_NODE / process.fork, NODE_OPTIONS
+# or --inspect (only the dev-only stand-in for yt-dlp, scripts/e2e/fake-ytdlp.mjs, runs with ELECTRON_RUN_AS_NODE, in
+# development builds). The CDP port used by the e2e and packaged checks (--remote-debugging-port) is Chromium's, not
+# Node's.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
