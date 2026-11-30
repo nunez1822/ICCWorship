@@ -7,8 +7,10 @@ import { useApp, isReadOnlyError, refuseWhileReadOnly, toastError, youtubeDialog
 import { songEdited } from '../../liveControl'
 import { Modal, Seg, confirmDel } from '../../../components/ui'
 import { AUDIO_EXT, fileName, releaseAudio, toMediaUrl } from '../../../lib/media'
-import { decodeAudio, MAX_MINUTES, readSource, TrackError, TrackJob } from '../../../lib/audioTrack'
+import { decodeAudio, MAX_MINUTES, readSource, TrackError, TrackJob, type TrackPhase } from '../../../lib/audioTrack'
 import { slidesTimingKey, songToSlides } from '@shared/slides'
+import { MAX_SEMITONES, NATURAL_SEMITONES } from '@shared/pitchShift'
+import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
 import { TimingModal } from './TimingModal'
 import { YouTubeModal } from '../media/YouTubeModal'
 
@@ -92,6 +94,7 @@ export function BackingTrackCard({ song }: { song: Song }) {
               {track.sourceName || t('track.title')}
             </span>
             {track.vocalsRemoved && <span className="pill">{t('track.vocalsRemoved')}</span>}
+            {!!track.semitones && <span className="pill">{t('track.key.pill', { n: signed(track.semitones) })}</span>}
             <TimingBadge song={song} />
             <button className="btn sm" onClick={() => refuseWhileReadOnly() || setTiming('record')} title={t('timing.recordHelp')}>
               ⏱ {t('timing.record')}
@@ -150,6 +153,8 @@ function TimingBadge({ song }: { song: Song }) {
 }
 
 type Phase = { kind: 'pick' } | { kind: 'working'; label: string; fraction?: number }
+/** "+2", "−1" */
+const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`)
 type Source = { path: string; name: string } | { url: string; name: string }
 /** the loaded song in the worker, for one source (kept while the operator tries presets and listens) */
 type Loaded = { key: string; job: TrackJob; channels: number; stereo: StereoCheck }
@@ -166,6 +171,10 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' })
   const [mode, setMode] = useState<'choose' | 'voice'>('choose')
   const [preset, setPreset] = useState<VoicePreset>('normal')
+  /** the key change asked for (0 = the file's own key) */
+  const [semitones, setSemitones] = useState(0)
+  /** also move the song's chords and Key field by the same amount */
+  const [alsoChords, setAlsoChords] = useState(false)
   const [info, setInfo] = useState<{ channels: number; stereo: StereoCheck } | null>(null)
   const loaded = useRef<Loaded | null>(null)
   /** the worker still being loaded (not in `loaded` yet), so Cancel can stop it too */
@@ -290,10 +299,10 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     ab.stop()
     try {
       const l = await load(source)
-      const label = (f: number, ph?: 'voice' | 'encode') =>
-        ph === 'voice' ? t('track.voice.removing', { pct: Math.round(f * 100) }) : t('track.encoding', { pct: Math.round(f * 100) })
-      setPhase({ kind: 'working', label: label(0, voice ? 'voice' : 'encode'), fraction: 0 })
-      const { ogg, removedRatio } = await l.job.encode((f, ph) => setPhase({ kind: 'working', label: label(f, ph), fraction: f }), voice)
+      const label = (f: number, ph?: TrackPhase) =>
+        t(ph === 'voice' ? 'track.voice.removing' : ph === 'key' ? 'track.key.changing' : 'track.encoding', { pct: Math.round(f * 100) })
+      setPhase({ kind: 'working', label: label(0, voice ? 'voice' : semitones ? 'key' : 'encode'), fraction: 0 })
+      const { ogg, removedRatio } = await l.job.encode((f, ph) => setPhase({ kind: 'working', label: label(f, ph), fraction: f }), voice, semitones)
       // the audio in the worker is changed now: a second save reads the file again
       l.job.dispose()
       if (loaded.current === l) loaded.current = null
@@ -311,11 +320,20 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
         return onClose()
       }
       // a new file has other timing: recorded timing doesn't carry over
-      const track = voice ? { url, sourceName: source.name, vocalsRemoved: true, preset: voice } : { url, sourceName: source.name, vocalsRemoved: false }
-      await s.save('songs', { ...cur, track, updatedAt: Date.now() })
+      const track = {
+        url,
+        sourceName: source.name,
+        ...(voice ? { vocalsRemoved: true, preset: voice } : { vocalsRemoved: false }),
+        ...(semitones ? { semitones } : {})
+      }
+      // the chords follow the music when asked (the song as it is now)
+      const key = songKey(cur)
+      const moved = alsoChords && semitones ? transposeSong(cur, semitones) : null
+      await s.save('songs', { ...cur, ...moved, track, updatedAt: Date.now() })
       await window.api.tracks.prune(song.id)
       songEdited(song.id)
       s.toast(t('track.saved'))
+      if (moved && key) s.toast(t('songs.transposed', { key: keyName(key, semitones) }))
       if (voice && removedRatio !== undefined && removedRatio < 0.02) s.toast(t('track.voice.little'), 'info', 12_000)
       if (voice && removedRatio !== undefined && removedRatio > 0.85) s.toast(t('track.voice.almostAll'), 'err', 12_000)
       onClose()
@@ -337,13 +355,14 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     }
   }
 
-  const listen = async () => {
+  /** the A/B sample: as the track will be, with the voice removed (`withVoice`) and / or in the new key */
+  const listen = async (withVoice: boolean) => {
     if (ab.playing) return ab.stop()
     if (!source) return
     try {
       const l = await load(source)
       setPhase({ kind: 'working', label: t('track.voice.preparing') })
-      const p = await l.job.preview(preset)
+      const p = await l.job.preview(withVoice ? preset : undefined, semitones)
       stillOpen()
       setPhase({ kind: 'pick' })
       await ab.play(p.original, p.processed)
@@ -353,6 +372,23 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   }
 
   const canRemove = !!info && info.channels > 1 && info.stereo !== 'not-stereo'
+  const key = songKey(song)
+  const changeKey = (n: number) => {
+    ab.stop()
+    setSemitones(Math.max(-MAX_SEMITONES, Math.min(MAX_SEMITONES, n)))
+  }
+  /** the A/B switch: the original against the track as it will be */
+  const abSwitch = (withVoice: boolean) =>
+    ab.playing && (
+      <Seg<'original' | 'processed'>
+        value={ab.hearing}
+        onChange={ab.hear}
+        options={[
+          { value: 'original', label: t('track.voice.original') },
+          { value: 'processed', label: t(withVoice ? (semitones ? 'track.key.withoutVoiceNewKey' : 'track.voice.without') : 'track.key.newKey') }
+        ]}
+      />
+    )
   /** music downloaded from YouTube: most such recordings have singing (say how to remove it) */
   const fromYouTube =
     !!source && 'url' in source && s.media.some((m) => toMediaUrl(m.path) === source.url && !!m.source?.startsWith('https://www.youtube.com/'))
@@ -392,12 +428,66 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
           {fromYouTube && mode === 'choose' && <div className="small muted">ℹ {t('track.youtubeVoice', { button: t('track.removeVoice') })}</div>}
         </div>
 
+        {source && !working && (
+          <div className="col" style={{ gap: 6 }}>
+            <b>🎼 {t('track.key.title')}</b>
+            <div className="row wrap" style={{ alignItems: 'center' }}>
+              <button
+                className="btn sm"
+                disabled={semitones <= -MAX_SEMITONES}
+                onClick={() => changeKey(semitones - 1)}
+                aria-label={t('track.key.lower')}
+                title={t('track.key.lower')}
+              >
+                ▼
+              </button>
+              <span role="status" style={{ minWidth: 170, textAlign: 'center' }}>
+                {semitones === 0 ? t('track.key.original') : t(semitones > 0 ? 'track.key.up' : 'track.key.down', { count: Math.abs(semitones) })}
+              </span>
+              <button
+                className="btn sm"
+                disabled={semitones >= MAX_SEMITONES}
+                onClick={() => changeKey(semitones + 1)}
+                aria-label={t('track.key.higher')}
+                title={t('track.key.higher')}
+              >
+                ▲
+              </button>
+              {semitones !== 0 && (
+                <button className="btn sm ghost" onClick={() => changeKey(0)}>
+                  {t('track.key.reset')}
+                </button>
+              )}
+              {semitones !== 0 && mode === 'choose' && (
+                <>
+                  <button className="btn sm" onClick={() => void listen(false)} title={t('track.headphones')}>
+                    {ab.playing ? `⏹ ${t('track.stop')}` : `▶ ${t('track.voice.preview')}`}
+                  </button>
+                  {abSwitch(false)}
+                </>
+              )}
+            </div>
+            {Math.abs(semitones) > NATURAL_SEMITONES && (
+              <div className="small" style={{ color: 'var(--warn)' }}>
+                ⚠ {t('track.key.far')}
+              </div>
+            )}
+            {semitones !== 0 && canTranspose(song) && (
+              <label className="row small" style={{ gap: 6 }}>
+                <input type="checkbox" checked={alsoChords} onChange={(e) => setAlsoChords(e.target.checked)} />
+                {key ? t('track.key.alsoChords', { from: keyName(key), to: keyName(key, semitones) }) : t('track.key.alsoChordsNoKey')}
+              </label>
+            )}
+            <div className="small muted">{t('track.key.help')}</div>
+          </div>
+        )}
+
         {source && !working && mode === 'choose' && (
           <div className="col" style={{ gap: 8 }}>
             <b>{t('track.question')}</b>
             <div className="row wrap">
               <button className="btn primary" onClick={() => void save()}>
-                ✓ {t('track.useAsIs')}
+                ✓ {t(semitones ? 'track.key.useAsIs' : 'track.useAsIs')}
               </button>
               <button className="btn" onClick={() => void startVoice()}>
                 🎤✂ {t('track.removeVoice')}
@@ -440,19 +530,10 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
                   />
                 </div>
                 <div className="row wrap">
-                  <button className="btn" onClick={() => void listen()} title={t('track.headphones')}>
+                  <button className="btn" onClick={() => void listen(true)} title={t('track.headphones')}>
                     {ab.playing ? `⏹ ${t('track.stop')}` : `▶ ${t('track.voice.preview')}`}
                   </button>
-                  {ab.playing && (
-                    <Seg<'original' | 'processed'>
-                      value={ab.hearing}
-                      onChange={ab.hear}
-                      options={[
-                        { value: 'original', label: t('track.voice.original') },
-                        { value: 'processed', label: t('track.voice.without') }
-                      ]}
-                    />
-                  )}
+                  {abSwitch(true)}
                 </div>
                 <div>
                   <button className="btn primary" onClick={() => void save(preset)}>
@@ -463,7 +544,13 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
             )}
             <div className="small muted">{t('track.voice.limits')}</div>
             <div>
-              <button className="btn sm ghost" onClick={() => setMode('choose')}>
+              <button
+                className="btn sm ghost"
+                onClick={() => {
+                  ab.stop()
+                  setMode('choose')
+                }}
+              >
                 ← {t('track.voice.back')}
               </button>
             </div>

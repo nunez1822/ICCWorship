@@ -9,6 +9,9 @@ import { MAX_MINUTES, MAX_SOURCE_BYTES } from '@shared/tracks'
 import { releaseAudio } from './media'
 import AudioTrackWorker from './audioTrack.worker?worker&inline'
 
+/** what the worker is doing while it makes the track */
+export type TrackPhase = 'voice' | 'key' | 'encode'
+
 export type TrackErrorCode = 'format' | 'memory' | 'too-long' | 'too-large' | 'encoder' | 'failed' | 'canceled' | 'empty'
 
 export class TrackError extends Error {
@@ -19,11 +22,11 @@ export class TrackError extends Error {
 
 export type WorkerIn =
   | { type: 'load'; left: Float32Array; right: Float32Array }
-  | { type: 'preview'; preset: VoicePreset }
-  | { type: 'encode'; voice?: VoicePreset }
+  | { type: 'preview'; preset?: VoicePreset; semitones: number }
+  | { type: 'encode'; voice?: VoicePreset; semitones: number }
 export type WorkerOut =
   | { type: 'loaded'; stereo: StereoCheck }
-  | { type: 'progress'; fraction: number; phase?: 'voice' | 'encode' }
+  | { type: 'progress'; fraction: number; phase?: TrackPhase }
   | { type: 'preview'; original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }
   | { type: 'done'; ogg: Uint8Array; removedRatio?: number }
   | { type: 'error'; code: TrackErrorCode }
@@ -141,7 +144,7 @@ export async function decodeAudio(bytes: Uint8Array): Promise<Decoded> {
 export class TrackJob {
   private worker = new AudioTrackWorker()
   private waiting: ((m: WorkerOut) => void) | null = null
-  private onProgress?: (f: number, phase?: 'voice' | 'encode') => void
+  private onProgress?: (f: number, phase?: TrackPhase) => void
   private canceled = false
 
   constructor() {
@@ -170,18 +173,27 @@ export class TrackJob {
     return r.type === 'loaded' ? r.stereo : 'ok'
   }
 
-  /** 20 s of the song, as it is and without the voice (same loudness), for the A/B preview */
-  async preview(preset: VoicePreset): Promise<{ original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }> {
-    const r = await this.ask({ type: 'preview', preset })
+  /** 20 s of the song, as it is and as it will be (without the voice and / or in another key; same loudness), for
+   *  the A/B preview */
+  async preview(
+    preset: VoicePreset | undefined,
+    semitones: number
+  ): Promise<{ original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }> {
+    const r = await this.ask({ type: 'preview', preset, semitones })
     if (r.type === 'error') throw new TrackError(r.code)
     if (r.type !== 'preview') throw new TrackError('failed')
     return r
   }
 
-  /** the finished Ogg file — with the voice removed when `voice` is given (this changes the loaded audio: call it last) */
-  async encode(onProgress: (fraction: number, phase?: 'voice' | 'encode') => void, voice?: VoicePreset): Promise<{ ogg: Uint8Array; removedRatio?: number }> {
+  /** the finished Ogg file — with the voice removed when `voice` is given, in another key when `semitones` isn't 0
+   *  (this changes the loaded audio: call it last) */
+  async encode(
+    onProgress: (fraction: number, phase?: TrackPhase) => void,
+    voice: VoicePreset | undefined,
+    semitones: number
+  ): Promise<{ ogg: Uint8Array; removedRatio?: number }> {
     this.onProgress = onProgress
-    const r = await this.ask({ type: 'encode', voice })
+    const r = await this.ask({ type: 'encode', voice, semitones })
     if (r.type === 'error') throw new TrackError(r.code)
     if (r.type !== 'done') throw new TrackError('failed')
     return { ogg: r.ogg, removedRatio: r.removedRatio }

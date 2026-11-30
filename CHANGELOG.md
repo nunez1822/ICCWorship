@@ -16,6 +16,10 @@ All notable changes to ICCWorship are documented here. The format is based on
 - **Move a song's chords up or down.** ▲ ▼ next to the song's Key move every chord in the lyrics (English and
   Spanish) and the key a semitone, written with sharps or flats the way the new key is. Spanish note names
   ([Sol], [Rem], [La/Do#]) are understood and kept.
+- **Change the key of a backing track.** In the backing track window, ▲ ▼ next to Key move the music up to 6
+  semitones higher or lower for your singers, at the same speed (recorded timing still fits). Listen to a sample
+  first; the song's chords and key can move with it. Done on this computer, no internet; it works together with
+  "Remove the voice".
 
 ### Changed
 - **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording

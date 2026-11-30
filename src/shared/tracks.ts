@@ -6,6 +6,7 @@
  * replacing a track writes a new file and the old one is removed once nothing uses it.
  */
 import type { PlanItem, Song, SongTrack } from './types'
+import { cleanSemitones } from './pitchShift'
 import { isSafeId } from './security'
 
 /** `<songId>-<ms>.ogg` — group 1 is the song id (greedy: ids may contain "-"), group 2 the time it was written */
@@ -119,6 +120,9 @@ export function normalizeTrack(raw: unknown): SongTrack | undefined {
     delete out.timings
     delete out.timingsKey
   }
+  const semitones = cleanSemitones(t.semitones)
+  if (semitones) out.semitones = semitones
+  else delete out.semitones
   return out as unknown as SongTrack
 }
 

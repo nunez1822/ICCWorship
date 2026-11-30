@@ -55,6 +55,8 @@ export interface SongTrack {
   /** made with "Remove the voice" (vs. a file that already had no singing) */
   vocalsRemoved: boolean
   preset?: VoicePreset
+  /** made in another key: semitones up (+) or down (−) from the file it was made from */
+  semitones?: number
   /** recorded timing: timings[i] = the second slide i starts (timings[0] > 0 = an intro without text) */
   timings?: number[]
   /** the slide layout the timing was recorded for (slidesTimingKey) — a different layout stops following */

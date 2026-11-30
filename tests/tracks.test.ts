@@ -118,6 +118,10 @@ describe('normalizeTrack', () => {
     expect(t).toEqual({ url: 'u', sourceName: 's', vocalsRemoved: true })
     expect(normalizeTrack({ url: 'u', timings: [0, 1], timingsKey: 'k' })?.timings).toEqual([0, 1])
   })
+  it('keeps a key change only when it is a whole number of semitones within ±6', () => {
+    expect(normalizeTrack({ url: 'u', semitones: -2 })?.semitones).toBe(-2)
+    for (const bad of [0, 7, 1.5, '2', null]) expect(normalizeTrack({ url: 'u', semitones: bad })).not.toHaveProperty('semitones')
+  })
   it('has no track without a URL', () => {
     for (const bad of [undefined, null, 'x', [], {}, { url: '' }, { url: 5 }]) expect(normalizeTrack(bad)).toBeUndefined()
   })

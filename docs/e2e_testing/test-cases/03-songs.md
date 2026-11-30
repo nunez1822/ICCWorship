@@ -305,3 +305,38 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
 - Step 3: written with flats, as A♭ is: Key `Ab`, `[Ab]Amazing [Eb/G]grace`, `[Lab]Sublime [Mib/Sol]gracia`; toast
   "…now in Ab".
 - Step 4: ▲ and ▼ are greyed out; the hint says to add chords like [G] or a key.
+
+### TC-SONG-28 · Change the key of a backing track  `P1`
+**Pre:** the "Track Test" song of TC-SONG-12 with its Key set to `G` and `[G]Amazing [C]grace` in its English lyrics;
+`queueOpenFiles(['<repo>/tests/fixtures/sample-stereo.mp3'])`.
+**Steps**
+1. **Replace…** (or **＋ Add backing track…**) → **📂 Choose a file…**.
+2. Click **▼** twice next to **🎼 Key**.
+3. **▶ Listen to a 20-second sample**, switch **Original ⇄ New key**, **⏹ Stop**.
+4. Click **▲** until it greys out, then **Back to the recording's key**, then **▼** twice again.
+5. Tick **Also move the song's chords and key (G → F)** → **✓ Yes — use it in the new key**.
+**Expected**
+- Step 1: under the file name, "🎼 Key ▼ The recording's own key ▲" and the note "Higher or lower to suit your
+  singers…"; the question buttons are unchanged ("✓ Yes — use it as is").
+- Step 2: "2 semitones lower", a **Back to the recording's key** button, the sample button, the (unticked) checkbox
+  "Also move the song's chords and key (G → F)", and the first button now reads "✓ Yes — use it in the new key".
+- Step 3: "New key" is clearly lower than "Original" at the same speed (the beat lines up when switching).
+- Step 4: ▲ stops at "6 semitones higher"; from "4 semitones higher" on, an orange note says it may start to sound
+  artificial.
+- Step 5: progress "Changing the key… N%", then "Preparing the track… N%"; toasts "🎵 Backing track ready." and
+  "Chords moved: the song is now in F"; the Key field is `F` and the lyrics `[F]Amazing [Bb]grace`. The card shows a
+  "key −2" pill. The song's `track` has `semitones: -2`; decoding the new file gives the same length as the original
+  (12 s within 0.05 s). `main.log` has `backing track saved track-test …` and no error.
+- A song without chords or a key has no checkbox. Recorded timing of the old track does not carry over (a new file).
+
+### TC-SONG-29 · Change the key and remove the voice together  `P2`
+**Pre:** as TC-SONG-28, a stereo recording with singing (e.g. a downloaded song) queued.
+**Steps**
+1. **Replace…** → **📂 Choose a file…** → **▲** once → **No — remove the voice**.
+2. **▶ Listen to a 20-second sample**, switch both ways, **⏹ Stop**, **← Back**, **No — remove the voice** again.
+3. **✓ Save the track**.
+**Expected**
+- Step 1: the Key row ("1 semitone higher") stays above the voice settings; there is no second sample button in it.
+- Step 2: the switch reads **Original ⇄ Without voice, new key**; the sample stops when going back.
+- Step 3: progress "Removing the voice… N%", "Changing the key… N%", "Preparing the track… N%"; the card shows "voice
+  removed" and "key +1"; the song's `track` has `vocalsRemoved: true`, the preset and `semitones: 1`.
