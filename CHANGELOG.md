@@ -21,6 +21,11 @@ All notable changes to ICCWorship are documented here. The format is based on
   mixes much more). The reverb and the stereo width stay. A new strength, **Maximum**, above More, takes out a little
   more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
 
+### Fixed
+- ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows
+  down a window that is hidden for a few minutes, and the app took that for a frozen window: it asked "not
+  responding?" and the question closed again by itself before you saw it.
+
 ## [1.1.0] - 2026-11-27
 
 ### Security

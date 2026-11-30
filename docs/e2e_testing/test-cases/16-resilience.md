@@ -422,3 +422,12 @@ take a few seconds.
 - 1: the window closes, and the app ends a moment later, once the file is saved. The log says
   `quitting once the YouTube download is saved`, then `youtube: download done`, then `quitting`.
 - 2: the video is in Media and plays. `media/` holds no `.tmp` file and no file that no card uses.
+
+### TC-RES-41 · The main window hidden behind another program doesn't ding  `P1` (manual, long)
+**Steps**
+1. Start ICCWorship (`pnpm e2e:launch`). Maximize another program over it, so that the main window is completely
+   covered (or minimize the main window). Leave it like that for 10 minutes.
+2. Come back to ICCWorship.
+**Expected**
+- 1: no warning sound and no "The ICCWorship window is not responding." question.
+- 2: the log has no `operator window stopped responding` line for that time.

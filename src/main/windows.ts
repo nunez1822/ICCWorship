@@ -39,7 +39,9 @@ export function createOperator(): void {
     title: 'ICCWorship',
     icon: existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
-    webPreferences: { preload: preloadPath, sandbox: true, contextIsolation: true }
+    // not throttled behind other apps: after 5 minutes hidden Chromium runs its timers once a minute, so its heartbeat
+    // (guardOperator) would stall and a "not responding" question would ding every minute while the volunteer works elsewhere
+    webPreferences: { preload: preloadPath, sandbox: true, contextIsolation: true, backgroundThrottling: false }
   })
   wins.operator = operator
   operator.once('ready-to-show', () => {
