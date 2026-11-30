@@ -18,6 +18,7 @@ import { Field, Modal, confirmDel } from '../../components/ui'
 import { SlideView } from '../../components/SlideView'
 import { filterSongs } from '../../lib/songSearch'
 import { DEFAULT_ITEM_TRACK } from '@shared/tracks'
+import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
 import { BackingTrackCard } from './songs/BackingTrack'
 
 const TYPES: SectionType[] = ['verse', 'chorus', 'pre', 'bridge', 'tag', 'intro', 'ending', 'other']
@@ -121,6 +122,15 @@ function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => void }) 
   const slides = useMemo(() => songToSlides(song, { ccliLicense: s.settings.ccliLicense }), [song, s.settings.ccliLicense])
   const theme = s.themes.find((x) => x.id === s.settings.defaultThemeId) || s.themes[0]
   const order = song.arrangement.length ? song.arrangement : song.sections.map((x) => x.id)
+  const movable = canTranspose(song)
+  /** the chords in the lyrics and the Key field, a semitone up or down (the opposite button goes back exactly) */
+  const transpose = (step: number) => {
+    const key = songKey(song)
+    const moved = transposeSong(song, step)
+    if (!key || !moved) return
+    save(moved)
+    s.toast(t('songs.transposed', { key: keyName(key, step) }))
+  }
 
   const addToPlan = async () => {
     const plan = activePlan()
@@ -190,7 +200,7 @@ function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => void }) 
         </button>
       </div>
 
-      <div className="grid3" style={{ gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr', marginBottom: 18 }}>
+      <div className="grid3" style={{ gridTemplateColumns: '2fr 2fr 1fr 1.5fr 1fr', marginBottom: 18 }}>
         <Field label={t('songs.author')}>
           <input className="input" value={song.author || ''} onChange={(e) => save({ author: e.target.value })} />
         </Field>
@@ -201,7 +211,27 @@ function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => void }) 
           <input className="input" value={song.ccli || ''} onChange={(e) => save({ ccli: e.target.value })} />
         </Field>
         <Field label={t('songs.key')}>
-          <input className="input" value={song.key || ''} onChange={(e) => save({ key: e.target.value })} />
+          <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+            <input
+              className="input"
+              style={{ minWidth: 0, flex: 1 }}
+              aria-label={t('songs.key')}
+              value={song.key || ''}
+              onChange={(e) => save({ key: e.target.value })}
+            />
+            {[-1, 1].map((step) => (
+              <button
+                key={step}
+                className="btn sm"
+                disabled={!movable}
+                onClick={() => transpose(step)}
+                title={movable ? t(step < 0 ? 'songs.transposeDown' : 'songs.transposeUp') : t('songs.transposeNone')}
+                aria-label={t(step < 0 ? 'songs.transposeDown' : 'songs.transposeUp')}
+              >
+                {step < 0 ? '▼' : '▲'}
+              </button>
+            ))}
+          </div>
         </Field>
         <Field label={t('songs.linesPerSlide')}>
           <input

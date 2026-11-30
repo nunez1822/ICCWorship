@@ -289,3 +289,19 @@ stereo audio file to choose (a few minutes, so removing the voice takes a while)
   voice in the reverb and the congregation stay.) Normal takes out less, Less less still.
 - **Maximum** takes out a little more of the voice than More (on such a recording, a bit quieter again); the bass and
   kick drum stay as loud as in the original, while some reverb and centered instruments (snare, keys) get quieter.
+
+### TC-SONG-27 · Move a song's chords and key up or down (▲ ▼)  `P1`
+**Pre:** a new song "E2E Transpose" with Key `G`, English lyrics `[G]Amazing [D/F#]grace [Chorus] [x2]` and Spanish
+lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[…]` chords) and an empty Key.
+**Steps**
+1. "E2E Transpose" → click **▲** next to Key twice.
+2. Click **▼** twice.
+3. Click **▲** once.
+4. Open the second song and hover ▲.
+**Expected**
+- Step 1: Key `A`; English `[A]Amazing [E/G#]grace [Chorus] [x2]`; Spanish `[La]Sublime [Mi/Sol#]gracia`; toast
+  "Chords moved: the song is now in A". `[Chorus]` and `[x2]` are not touched; the projector still shows no brackets.
+- Step 2: exactly what was typed at the start (Key `G`, `[G]…[D/F#]…`, `[Sol]…[Re/Fa#]…`).
+- Step 3: written with flats, as A♭ is: Key `Ab`, `[Ab]Amazing [Eb/G]grace`, `[Lab]Sublime [Mib/Sol]gracia`; toast
+  "…now in Ab".
+- Step 4: ▲ and ▼ are greyed out; the hint says to add chords like [G] or a key.

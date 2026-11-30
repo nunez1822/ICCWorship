@@ -13,6 +13,9 @@ All notable changes to ICCWorship are documented here. The format is based on
   downloaded once, the first time, checked against fingerprints in the app, and kept up to date; Settings → About →
   YouTube tools shows or removes them, and uninstalling ICCWorship removes them too. Only download songs you have
   permission to use.
+- **Move a song's chords up or down.** ▲ ▼ next to the song's Key move every chord in the lyrics (English and
+  Spanish) and the key a semitone, written with sharps or flats the way the new key is. Spanish note names
+  ([Sol], [Rem], [La/Do#]) are understood and kept.
 
 ### Changed
 - **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording
@@ -22,6 +25,8 @@ All notable changes to ICCWorship are documented here. The format is based on
   more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
 
 ### Fixed
+- Chords written with Spanish note names ([Sol], [Do]) now show on the stage display, and a song whose only
+  brackets are section markers ([Chorus], [x2]) no longer gets a chords button there.
 - ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows
   down a window that is hidden for a few minutes, and the app took that for a frozen window: it asked "not
   responding?" and the question closed again by itself before you saw it.
