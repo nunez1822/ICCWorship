@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { BilingualOrder, Lang } from '@shared/types'
 import { uid } from '@shared/slides'
 import { SETTING_LIMITS } from '@shared/security'
-import { installUpdate, projectorBack, toastError, useApp } from '../store'
+import { installUpdate, projectorBack, toastError, useApp, youtubeErrorText } from '../store'
 import { Field, Seg } from '../../components/ui'
 import { fileName, IMAGE_EXT, toMediaUrl } from '../../lib/media'
 import { isLibraryPath } from '@shared/mediaLibrary'
@@ -526,6 +526,8 @@ export function SettingsPage() {
                 </span>
               )}
             </div>
+
+            <YouTubeTools />
           </div>
         </div>
       </div>
@@ -613,5 +615,83 @@ function SoundOutput() {
         </div>
       )}
     </Field>
+  )
+}
+
+/**
+ * Settings → About → YouTube tools (ADR 0009): what is installed and how much room it takes, "Update tools" (the
+ * newest yt-dlp now; it also updates itself once a day when used) and "Remove tools" (fetched again on the next
+ * download). Both are refused while a download runs.
+ */
+function YouTubeTools() {
+  const { t } = useTranslation()
+  const s = useApp()
+  const yt = s.youtube
+  const [busy, setBusy] = useState(false)
+  const tools = yt?.tools
+  const v = tools?.versions ?? {}
+  const running = !!yt?.job || busy
+  const update = async () => {
+    setBusy(true)
+    try {
+      const r = await window.api.youtube.updateTools()
+      if (r.ok) {
+        const version = useApp.getState().youtube?.tools.versions['yt-dlp'] ?? ''
+        s.toast(t(r.result === 'updated' ? 'youtube.settings.updated' : 'youtube.settings.current', { version }))
+      } else
+        s.toast(
+          r.code === 'missing'
+            ? t('youtube.settings.missing') // antivirus removed or changed a tool: the next download fetches it again
+            : r.code === 'busy' || r.code === 'tools-busy' || r.code === 'no-space' || r.code === 'blocked' || r.code === 'checksum'
+              ? youtubeErrorText(r.code)
+              : t('youtube.settings.updateFailed'),
+          'err',
+          10_000
+        )
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    if (!window.confirm(t('youtube.settings.confirmRemove'))) return
+    setBusy(true)
+    try {
+      const r = await window.api.youtube.removeTools()
+      if (r.ok) s.toast(t('youtube.settings.removed'))
+      else s.toast(r.code === 'busy' || r.code === 'tools-busy' ? youtubeErrorText(r.code) : t('youtube.settings.removeFailed'), 'err', 10_000)
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <h3 style={{ margin: '10px 0 0' }}>▶️ {t('youtube.settings.title')}</h3>
+      <div className="small muted">{t('youtube.settings.help')}</div>
+      <div className="small">
+        {tools?.installed
+          ? t('youtube.settings.installed', { mb: Math.round(tools.bytes / 1e6), ytdlp: v['yt-dlp'] ?? '?', deno: v.deno ?? '?', ffmpeg: v.ffmpeg ?? '?' })
+          : tools?.bytes
+            ? t('youtube.settings.outOfDate', { mb: Math.round(tools.bytes / 1e6) })
+            : t('youtube.settings.notInstalled')}
+      </div>
+      {!!tools?.bytes && (
+        <div className="row wrap" style={{ alignItems: 'center' }}>
+          {tools.installed && (
+            <button className="btn sm" disabled={running} onClick={() => void update()}>
+              🔄 {t('youtube.settings.update')}
+            </button>
+          )}
+          <button className="btn sm ghost" disabled={running} onClick={() => void remove()}>
+            🗑️ {t('youtube.settings.remove')}
+          </button>
+          {busy && <span className="small muted">…</span>}
+        </div>
+      )}
+      <div className="small muted">{t('youtube.settings.licenses')}</div>
+    </>
   )
 }

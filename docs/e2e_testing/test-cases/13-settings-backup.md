@@ -521,3 +521,71 @@ presentations)
   file already there).
 - 6: the backup falls back exactly as with no room (step 4's messages), and no `.zip.tmp` is left behind.
 
+
+### TC-BAK-26 · YouTube tools: shown, updated, removed  `P2`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media).
+**Steps**
+1. Settings → About → **YouTube tools** before any download.
+2. Download any song from YouTube (TC-MED-14), then look again.
+3. **🔄 Update tools**.
+4. Start `https://youtu.be/slowSong000` and, while it runs, look at the buttons. Cancel it.
+4b. Press **🔄 Update tools** and at once (while it runs) Media → **▶️ From YouTube** → any link → **Download**.
+5. **🗑️ Remove tools** (confirm).
+**Expected**
+- 1: "Not downloaded yet." and the licences line (yt-dlp Unlicense, Deno MIT, ffmpeg GPL; not included in ICCWorship).
+  The log has no `youtube tools: tidy-up failed` line (there is no tools folder yet, and that is not a problem).
+- 2: "Downloaded: 4 MB · yt-dlp 2026.11.23 · Deno 2.9.8 · ffmpeg 9.1".
+- 3: toast "The download tool was updated (2099.01.01)."; pressing it again says it is up to date.
+- 4: both buttons are disabled while a download runs.
+- 4b: "The YouTube tools are being updated or removed (Settings). Try again in a moment." with **↻ Try again** (never
+  "Another download is running"). (Hard to catch with the fast fake server: with `--real-youtube` the update takes a few seconds.)
+- 5: toast "The YouTube tools were removed."; `.e2e-data/.userdata/tools/` is gone; "Not downloaded yet." again.
+- After an app update that pins newer tools (relaunch with `--keep`: the test server makes new files), it says
+  "Downloaded: … MB. The rest is downloaded the next time you use “From YouTube”." and **Remove tools** is still
+  there.
+
+### TC-BAK-27 · Downloads stay in the library even with copying turned off  `P2`
+**Steps**
+1. Settings → Backup: untick "Keep a copy of added pictures, videos and sound…". Download a song from YouTube.
+**Expected**
+- The help under the setting says songs downloaded from YouTube are always kept in the folder.
+- The new item's file is `media/<id>.<ext>` in `.e2e-data/media/` (not a link), and **Back up now** includes it.
+
+### TC-BAK-28 · "Remove tools" while a tools file is in use says so  `P2`
+**Pre:** the YouTube tools downloaded (TC-BAK-26 step 2).
+**Steps**
+1. Hold a tools file open from PowerShell:
+   `$f = [IO.File]::Open("$PWD\.e2e-data\.userdata\tools\deno\deno.exe", 'Open', 'Read', 'None')`.
+2. Settings → About → **🗑️ Remove tools** (confirm).
+3. `$f.Close()`, then **🗑️ Remove tools** again.
+**Expected**
+- 2: toast "The tools couldn't be removed: one of them is still in use… Wait a minute and try again; if it keeps
+  happening, restart the computer." Never "The download didn't work… try another link." The log says
+  `youtube tools: could not remove`. (The YouTube dialog's **🧰 Download the tools again** shows the same toast and
+  keeps its button, without starting a download.)
+- 3: "The YouTube tools were removed."
+
+### TC-BAK-29 · "Update tools" with a tool missing says what to do  `P2`
+**Pre:** `pnpm e2e:launch --real-youtube` (the fake tools server pins new files at every launch, so with the fakes the
+tools would only look out of date), one song downloaded so the real tools are installed. Close the app.
+**Steps**
+1. Delete `.e2e-data/.userdata/tools/deno/deno.exe` (as antivirus would), then `pnpm e2e:launch --keep --real-youtube`.
+2. Settings → About → **🔄 Update tools**.
+3. Download any song from YouTube.
+**Expected**
+- 2: toast "One of the tools is missing or was changed (often by antivirus). It is downloaded again the next time you
+  use “From YouTube”." Never "Check the internet and try again." The section now says "Downloaded: … MB. The rest is
+  downloaded the next time you use “From YouTube”." The log says `an installed file is missing or changed: deno/deno.exe`.
+- 3: "Step 1 of 2" fetches Deno again and the download completes.
+
+### TC-BAK-30 · Uninstalling removes the YouTube tools; an update keeps them  `P2` (manual, installer)
+**Pre:** the NSIS installer (`pnpm build:win`) installed on a test PC or VM, and one YouTube download done with it
+(the real tools are in `%LOCALAPPDATA%\ICCWorship\tools`, about 340 MB).
+**Steps**
+1. Install a newer build over it (an update), then open Settings → About → YouTube tools.
+2. Uninstall ICCWorship (Settings → Apps, or "Uninstall ICCWorship.exe").
+**Expected**
+- 1: the tools are still there (same versions, no download needed for the next song).
+- 2: `%LOCALAPPDATA%\ICCWorship\tools` is gone (and `%LOCALAPPDATA%\ICCWorship` if nothing else was in it). The church's
+  data in `Documents\ICCWorship` is untouched. The same when it was installed "for all users": the tools of the
+  Windows account that uninstalls are removed.

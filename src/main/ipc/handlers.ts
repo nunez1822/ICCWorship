@@ -46,6 +46,7 @@ import { DOCUMENTS_ALSO_NOTICE, markNoticeSeen, takeResumeOffer } from '../sessi
 import { location } from '../bootstrap'
 import { copyIntoLibrary, deleteCopyIfUnused, removeMediaItem } from '../mediaLibrary'
 import { isLibraryPath } from '@shared/mediaLibrary'
+import { cancelDownload, removeToolsNow, startDownload, updateToolsNow, youtubeStatus } from '../ytDownload'
 
 type FileFilter = { name: string; extensions: string[] }
 
@@ -293,6 +294,14 @@ export function createHandlers() {
         if (!win.isDestroyed()) win.destroy()
       })
     },
+
+    /* ---------------- songs from a YouTube link (ADR 0009; main re-checks the link: see parseStartArgs) ---------------- */
+    'youtube:status': () => youtubeStatus(),
+    /** resolves when the download is done (or failed); progress comes as youtube:progress */
+    'youtube:start': (args: { link: string; mode: 'video' | 'audio'; purpose?: 'library' | 'track'; forSong?: string }) => startDownload(args),
+    'youtube:cancel': (): void => cancelDownload(),
+    'youtube:updateTools': () => updateToolsNow(),
+    'youtube:removeTools': () => removeToolsNow(),
 
     /* ---------------- e2e (registered only for `pnpm e2e:launch`, see registerIpc) ---------------- */
     'e2e:queueOpen': (paths: string[]): void => void e2eQueues.open.push(paths),

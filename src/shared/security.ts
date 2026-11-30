@@ -314,6 +314,8 @@ export function sanitizeSettingsPatch(patch: unknown): Partial<Settings> {
   const out: Partial<Settings> = {}
   if (!patch || typeof patch !== 'object') return out
   for (const [k, v] of Object.entries(patch)) {
+    // own keys only: "__proto__", "constructor" or "toString" would otherwise find Object.prototype's members
+    if (!Object.hasOwn(SETTING_CHECKS, k)) continue
     const check = SETTING_CHECKS[k as keyof Settings]
     if (!check) continue
     const ok = check(v)

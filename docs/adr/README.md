@@ -14,5 +14,6 @@ new record that supersedes it rather than editing history.
 | [0006](0006-content-languages.md) | Song and Bible content stays English + Spanish | Accepted (revisit) |
 | [0007](0007-code-signing.md) | Code signing happens inside electron-builder | Proposed |
 | [0008](0008-typed-ipc-contract.md) | The IPC contract is main's handler objects | Accepted |
+| [0009](0009-youtube-downloads.md) | Songs from a YouTube link: free tools fetched on first use | Accepted |
 
 New record: copy the format of an existing one (Context, Decision, Consequences, Alternatives), number it next.

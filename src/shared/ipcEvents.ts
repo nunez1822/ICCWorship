@@ -5,6 +5,7 @@
  * Calls the other way (renderer → main) are typed from the handlers themselves: see src/main/ipc/handlers.ts.
  */
 import type { LiveState, RemoteCommand, Settings, VideoEndedCommand } from './types'
+import type { YtStatus } from './ytDownload'
 
 /** Events for the operator window (shown as toasts): crashes recovered, menu actions, updates… */
 export type AppEvent =
@@ -40,4 +41,6 @@ export interface MainEvents {
   /** phones and stage screens connected now (with the PIN) */
   'server:clients': number
   'displays:changed': undefined
+  /** a YouTube download's progress, or what it ended with (the whole status, see youtubeStatus) */
+  'youtube:progress': YtStatus
 }

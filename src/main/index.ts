@@ -14,6 +14,7 @@ import { setClientsHandler, setCommandHandler, stopServer } from './server'
 import { autoBackup, createSafetyBackup } from './backup'
 import { dataRoot } from './paths'
 import { log, setLogDataRoot } from './log'
+import { loggableError } from '@shared/loggableError'
 import { setMainLang, t } from './i18n'
 import { beforeQuit as updatesBeforeQuit, checkForUpdates } from './updates'
 import { cleanupOrphanTracks } from './tracks'
@@ -30,6 +31,8 @@ import { pauseHeartbeats, resumeHeartbeats } from './windowGuards'
 import { DOCUMENTS_ALSO_NOTICE, endSession, noticeSeen, startSession } from './session'
 import { isTestProfile, location } from './bootstrap'
 import { machineLock } from './machineLock'
+import { downloadBeingSaved, endLeftoverDownload, stopDownloadsNow } from './ytDownload'
+import { sweepTools } from './ytHelpers'
 
 // app:// serves the app's own pages (appUrl.ts). media:// serves local media files to them: corsEnabled +
 // "Access-Control-Allow-Origin: *" are needed because PDF import fetch()es media:// from an app:// page (another
@@ -135,6 +138,13 @@ app
       )
     seedIfEmpty()
     cleanupOrphanTracks() // backing tracks no song uses any more (only when the songs list is complete: not just seeded)
+    // a YouTube download left running by a crash, and its working folders (in the tools folder, not the data)
+    try {
+      endLeftoverDownload()
+      sweepTools()
+    } catch (e) {
+      log.warn('youtube tools: startup tidy-up failed:', loggableError(e))
+    }
     setMainLang(getSettings().uiLang)
     buildMenu()
     startSession() // how did the last run end? (an unexpected exit mid-service is offered back to the operator)
@@ -199,10 +209,19 @@ app
     else notify({ type: 'mainError' })
   })
 
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
   lifecycle.quitting = true
   // first, so nothing below that throws can leave electron-updater's default (install at quit) in place
   updatesBeforeQuit() // a downloaded update installs only if still wanted and nothing is on screen
+  stopDownloadsNow() // a YouTube download's yt-dlp / ffmpeg must not outlive the app
+  // a finished YouTube download being moved into the library: quit once it is saved (the file and its item together)
+  const saving = downloadBeingSaved()
+  if (saving) {
+    e.preventDefault()
+    log.info('quitting once the YouTube download is saved')
+    void saving.finally(() => app.quit())
+    return
+  }
   log.info('quitting')
   db().flush()
   endSession()

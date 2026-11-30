@@ -140,7 +140,7 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 2. Leave **Normal**; **▶ Listen to a 20-second sample**, switch **Original ⇄ Without voice**, **⏹ Stop**.
 3. **✓ Save the track**.
 **Expected**
-- Step 1: "How much: Less · Normal · More", the sample button and the limits note ("Works best on studio recordings…").
+- Step 1: "How much: Less · Normal · More · Maximum", the sample button and the limits note ("Works best on studio recordings…").
 - Step 2: the sample plays on this PC (A/B switch at the same moment of the song).
 - Step 3: progress "Removing the voice… %", then "🎵 Backing track ready."; the card shows the badge **voice removed**;
   the song's `track` has `vocalsRemoved: true, preset: 'normal'`.
@@ -223,3 +223,69 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
   appears and the window is back at the file choice. The operator window stays responsive throughout.
 - The song still has no `track`, and no new `.ogg` is in `.e2e-data/tracks/`. The log says
   `backing track not made: too-long`.
+
+### TC-SONG-22 · A backing track from a YouTube link  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). A song without a backing track.
+**Steps**
+1. Songs → the song → **＋ Add backing track…** → **▶️ From a YouTube link**.
+2. Paste `https://youtu.be/tRaCk_0001a` → **Download**.
+3. **✓ Yes — use it as is**.
+**Expected**
+- 1: the YouTube dialog has no Video / Music choice (music only).
+- 2: after the download, the YouTube dialog closes and the backing track window shows
+  🎧 «Canto de prueba – Él vive 🙌» with "This recording probably has singing. Choose “No — remove the voice” if you
+  want only the music."
+- 3: "🎵 Backing track ready."; the song's track plays (stereo file, so **No — remove the voice** is also available).
+- The music is also in Media → Audio.
+
+### TC-SONG-24 · Music downloaded for one song never lands in another song's backing track  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). Two songs without a backing track (A and B).
+**Steps**
+1. Song A → **＋ Add backing track…** → **▶️ From a YouTube link** → `https://youtu.be/slowSong000` → **Download**.
+2. Close the YouTube dialog and A's backing track window (the download carries on). Open song B → **＋ Add backing
+   track…** and leave that window open until the download ends.
+3. Close B's window. Start the same download from song A again, close only the YouTube dialog, and keep A's backing
+   track window open until it ends.
+**Expected**
+- 2: B's window stays at the file choice: it never shows A's music. The toast "Added: “Canto de prueba – Él vive 🙌”"
+  offers **🎵 Use as a song's backing track…**. B still has no `track`.
+- 3: A's window takes the music on by itself (🎧 «Canto de prueba – Él vive 🙌» with the singing question), and the
+  toast offers no **Use as a song's backing track…**.
+- Opening B's **▶️ From a YouTube link** while A's download runs shows that download's progress; when it ends, B's
+  YouTube dialog stays open with an empty field and B's window doesn't take the music.
+
+### TC-SONG-23 · "Use as a song's backing track…" from the Media page  `P2`
+**Pre:** an audio item downloaded from YouTube (TC-MED-15).
+**Steps**
+1. Click **🎵 Use as a song's backing track…** on the toast (or on the selected 🎧 card's panel).
+2. Search `grace` and choose **Amazing Grace**.
+**Expected**
+- 1: "Which song is this music for?" with a search and every song (a 🎵 badge on those that already have a track).
+- 2: Songs opens on Amazing Grace with its backing track window already holding that music. Closing it and coming
+  back to the song later doesn't open it again.
+
+### TC-SONG-25 · Music that arrives while the backing track window is busy waits in the list  `P2`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media). A song without a backing track, and a long
+stereo audio file to choose (a few minutes, so removing the voice takes a while).
+**Steps**
+1. The song → **＋ Add backing track…** → **▶️ From a YouTube link** → `https://youtu.be/slowSong000` → **Download**,
+   then close only the YouTube dialog (the download carries on).
+2. **📂 Choose a file…** → the long file → **No — remove the voice**, so the window is working when the download ends.
+3. Let it end (or press Cancel on the work, then pick another file from the list).
+**Expected**
+- When the download ends during step 2: toast "“Canto de prueba – Él vive 🙌” was downloaded. When you're ready,
+  choose it under “— or from the media library —”." The work in progress keeps its own file.
+- 3: the window never swaps to the downloaded music by itself afterwards (also not when another YouTube download or
+  Settings → **🔄 Update tools** runs later); the music is in the "— or from the media library —" list.
+
+### TC-SONG-26 · "Remove the voice" on a live recording  `P2` (manual)
+**Pre:** a live worship recording in stereo (a congregation singing, a lot of reverb), downloaded as music only.
+**Steps**
+1. The song → **＋ Add backing track…** → choose it → **No — remove the voice** → **More** → **▶ Listen to a
+   20-second sample**, switching **Original ⇄ Without voice** while the lead voice sings.
+**Expected**
+- "Without voice" makes the lead voice clearly quieter (roughly half as loud), not just slightly different; the
+  instruments, the reverb and the stereo width stay. (Fully gone is not expected on a live recording: the part of the
+  voice in the reverb and the congregation stay.) Normal takes out less, Less less still.
+- **Maximum** takes out a little more of the voice than More (on such a recording, a bit quieter again); the bass and
+  kick drum stay as loud as in the original, while some reverb and centered instruments (snare, keys) get quieter.

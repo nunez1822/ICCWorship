@@ -13,6 +13,7 @@ import { WebSocket as WsClient } from 'ws'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { startFakeTools } from './e2e/fakeTools.mjs'
 
 /** A ws message as text: one Buffer by default, but the type also allows a Buffer array or an ArrayBuffer. */
 const wsText = (d) => (Array.isArray(d) ? Buffer.concat(d) : Buffer.isBuffer(d) ? d : Buffer.from(d)).toString('utf8')
@@ -91,6 +92,10 @@ updaterCacheDirName: ${updaterCache}
 `
 )
 
+// YouTube downloads without the internet (dev-only switches, see scripts/e2e-launch.mjs): the tools from a local
+// server, checked against their SHA-256 for real; a stand-in for yt-dlp
+const fakeTools = await startFakeTools(join(data, '.fake-tools'))
+
 const app = await electron.launch({
   args: [root],
   cwd: root,
@@ -100,7 +105,9 @@ const app = await electron.launch({
     ICCWORSHIP_TEST_PROFILE: '1',
     ICCWORSHIP_WINDOWED: '1',
     ELECTRON_RENDERER_URL: '',
-    ICCWORSHIP_TEST_UPDATE_CONFIG: updateConfig
+    ICCWORSHIP_TEST_UPDATE_CONFIG: updateConfig,
+    ICCWORSHIP_TEST_TOOLS: fakeTools.manifest,
+    ICCWORSHIP_TEST_YTDLP: join(root, 'scripts', 'e2e', 'fake-ytdlp.mjs')
   }
 })
 
@@ -566,6 +573,22 @@ try {
   if (!stayed) errors.push('a page navigated away (will-navigate guard)')
   console.log('stage asks for the PIN, then shows:', askedPin && shown ? '✓' : `✗ ${askedPin} ${shown}`)
   if (!askedPin || !shown) errors.push('stage display PIN flow failed')
+  // ---- a song from a YouTube link: tools fetched and checked, yt-dlp run, the item saved by main ----
+  {
+    const r = await op.evaluate(() => window.api.youtube.start({ link: 'Escuchen: youtu.be/sMoKeTest01?si=x', mode: 'audio' }))
+    const items = await op.evaluate(() => window.api.db.list('media'))
+    const item = r.ok ? items.find((m) => m.id === r.mediaId) : undefined
+    const ok = !!item && item.kind === 'audio' && existsSync(join(data, item.path)) && item.source === 'https://www.youtube.com/watch?v=sMoKeTest01'
+    // (main removes the working folder in the background after the outcome: give it a moment)
+    const downloads = join(data, '.userdata', 'tools', 'downloads')
+    let leftovers = readdirSync(downloads)
+    for (let i = 0; i < 50 && leftovers.length; i++) {
+      await sleep(100)
+      leftovers = readdirSync(downloads)
+    }
+    console.log('song from a YouTube link (local tools + stand-in yt-dlp):', ok && !leftovers.length ? '✓' : `✗ ${JSON.stringify({ r, leftovers })}`)
+    if (!ok || leftovers.length) errors.push('YouTube download failed')
+  }
   // ---- backup → change data → restore round trip ----
   const backupPath = join(data, 'smoke-backup.zip')
   await app.evaluate(({ dialog }, p) => {
@@ -715,6 +738,7 @@ try {
 } finally {
   await app.close().catch(() => {})
   feed.close()
+  fakeTools.close()
   rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
   // electron-updater keeps what it downloaded in %LOCALAPPDATA%\<updaterCacheDirName>
   if (process.env.LOCALAPPDATA) rmSync(join(process.env.LOCALAPPDATA, updaterCache), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })

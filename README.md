@@ -25,7 +25,7 @@
 
 Most churches pay every year for presentation software (EasyWorship, ProPresenter, Proclaim) and
 planning tools (Planning Center). Many churches — especially small, bilingual congregations — simply
-can't afford it. **ICCWorship is free forever**, works **completely offline**, and treats **Spanish and
+can't afford it. **ICCWorship is free forever**, **runs the whole service offline**, and treats **Spanish and
 English as equals**: every song, verse and announcement can be shown in one language or **both at the
 same time**, switchable live with one key.
 
@@ -44,6 +44,7 @@ same time**, switchable live with one key.
 - 📖 **Bible** – King James and Reina-Valera 1909 built in. Type `Juan 3:16-18`, `Jn 3.16`, `1 Cor 13`, `Salmos 23` in either language → parallel bilingual slides, long verses split automatically.
 - ⭐ **La Biblia de las Américas (LBLA) & other copyrighted Bibles** – see [below](#copyrighted-bibles-lbla-nvi-rvr1960).
 - 🎧 **Backing tracks** – no musicians? Give a song an instrumental and the music plays under the lyrics while you advance them (outro included) — or record when each slide starts once, and the lyrics follow the music by themselves. Use a file that already has no singing, or **remove the voice** from a stereo recording right in the app (classic audio processing, no AI, works offline).
+- ▶️ **Songs from YouTube** – paste a link and choose **the video** (when it already shows the lyrics) or **only the music** (to sing with your own slides, or straight on as a song's backing track). The free tools it needs are downloaded once, the first time; the song then plays offline like any other file. Only download songs you have permission to use — see [below](#songs-from-youtube).
 - 🎬 **Video** – MP4 / MOV / WebM as a service item (play, pause, seek, volume, loop, auto-next, time-remaining) **or as a looping motion background behind lyrics**. No codecs to install.
 - 📊 **PowerPoint & PDF** – drag a `.pptx` in. With PowerPoint installed slides look *exactly* like the original; with LibreOffice they're converted; with neither, the text is imported as editable (translatable!) slides. Speaker notes go to the stage display.
 - 📣 Announcements (with auto-advance loops), ⏱ countdown to service start, 📝 sermon notes with **fill-in-the-blank reveal**, 🙏 prayer slides.
@@ -139,6 +140,24 @@ ICCWorship includes two complete public-domain Bibles (KJV and Reina-Valera 1909
 5. If your church obtains written permission / a licensed digital file, import it in **Bible → Versions** and the limit disappears.
 
 The same works for NVI, RVR1960, NIV or any other version.
+
+## Songs from YouTube
+
+Churches without musicians often sing with recordings found on YouTube. **Media → ▶️ From YouTube** (or a song's
+**Backing track → From a YouTube link**) downloads one song: the video, when the lyrics are already on it, or only
+the music. It goes into the media library like any other file, so it plays during the service **without internet**.
+
+- The first time, ICCWorship downloads the free tools that do the work (yt-dlp, Deno and ffmpeg, about 190 MB)
+  from their own GitHub releases and checks each file against a fingerprint written in the app. They are not part
+  of the installer; **Settings → About → YouTube tools** shows them and can remove them, and uninstalling
+  ICCWorship removes them too.
+- **Permission is your church's responsibility.** YouTube's terms allow downloading only with the rights holder's
+  permission. Ask the artist or the uploader, or use licensed sources such as CCLI SongSelect lyric videos,
+  WorshipHouse Media or MultiTracks, which is also what ProPresenter and EasyWorship recommend.
+- Download before the service, not during it. Some videos can't be downloaded (private, region-blocked, live
+  streams), and YouTube sometimes asks to confirm you're not a robot: try again later or on another connection.
+
+Why it works this way: [ADR 0009](docs/adr/0009-youtube-downloads.md).
 
 ## Develop
 

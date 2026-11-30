@@ -6,6 +6,26 @@ All notable changes to ICCWorship are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- **Songs from a YouTube link.** Media → ▶️ From YouTube: paste a link, choose the video (lyrics already on it) or
+  only the music, and it goes into the media library to play offline. Music can go straight on to a song's backing
+  track (also from the backing track window). The free tools it needs (yt-dlp, Deno, ffmpeg; about 190 MB) are
+  downloaded once, the first time, checked against fingerprints in the app, and kept up to date; Settings → About →
+  YouTube tools shows or removes them, and uninstalling ICCWorship removes them too. Only download songs you have
+  permission to use.
+
+### Changed
+- **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording
+  (lots of reverb and a singing congregation around it) almost untouched; it now finds the centered voice under the
+  reverb and takes out several times more of it (about half its loudness on such a recording with More; studio
+  mixes much more). The reverb and the stereo width stay. A new strength, **Maximum**, above More, takes out a little
+  more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
+
+### Fixed
+- ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows
+  down a window that is hidden for a few minutes, and the app took that for a frozen window: it asked "not
+  responding?" and the question closed again by itself before you saw it.
+
 ## [1.1.0] - 2026-11-27
 
 ### Security

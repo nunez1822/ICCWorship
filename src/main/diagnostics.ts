@@ -13,8 +13,18 @@ import { COLLECTIONS, db, getSettings } from './db'
 import { dataDir, dataRoot } from './paths'
 import { isPortableExe, location } from './bootstrap'
 import { logDir, redact } from './log'
+import { toolsInfo } from './ytHelpers'
 
 const DAY = 24 * 60 * 60 * 1000
+
+function youtubeToolVersions(): Record<string, string> | 'none' {
+  try {
+    const t = toolsInfo()
+    return t.installed ? t.versions : 'none'
+  } catch {
+    return 'none'
+  }
+}
 
 export function systemInfo(): Record<string, unknown> {
   return {
@@ -35,7 +45,9 @@ export function systemInfo(): Record<string, unknown> {
     // where the data lives (Documents, another drive, OneDrive…) without the Windows user name. redact()'s default
     // would turn the data folder itself into "<data>", which says nothing.
     dataFolder: redact(dataRoot(), { home: homedir() }),
-    customDataFolder: !!process.env.ICCWORSHIP_DATA
+    customDataFolder: !!process.env.ICCWORSHIP_DATA,
+    // the YouTube download tools, if fetched (an "outdated" report needs the yt-dlp version)
+    youtubeTools: youtubeToolVersions()
   }
 }
 

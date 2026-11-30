@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { BibleVersionInfo, Lang, LiveState, PassageResult, Presentation, RemoteCommand, Settings, Verse, VideoEndedCommand } from '@shared/types'
 import type { PasteParseResult } from '@shared/bibleCore'
+import type { YtLast, YtMode, YtPurpose, YtStatus } from '@shared/ytDownload'
 import type { ImportOutcome } from '../main/presentations'
 import type { AppEvent, MainEvents } from '@shared/ipcEvents'
 import type { IpcHandlers } from '../main/ipc/handlers'
@@ -134,6 +135,19 @@ const api = {
     copyIn: (path: string) => invoke('media:copyIn', path),
     /** a copy whose item couldn't be saved: delete it again (kept if anything uses that file) */
     discardCopy: (path: string) => invoke('media:discardCopy', path)
+  },
+  /** songs from a YouTube link (src/main/ytDownload.ts): main runs it all, the page only shows it */
+  youtube: {
+    status: (): Promise<YtStatus> => invoke('youtube:status'),
+    /** download a video or its music into the media library → how it ended (also sent as youtube:progress);
+     *  forSong: the song whose backing track window started it (echoed back, so only that window takes the music) */
+    start: (args: { link: string; mode: YtMode; purpose?: YtPurpose; forSong?: string }): Promise<YtLast> => invoke('youtube:start', args),
+    cancel: (): Promise<void> => invoke('youtube:cancel'),
+    /** Settings: the newest yt-dlp now */
+    updateTools: () => invoke('youtube:updateTools'),
+    /** Settings: delete the tools (refused while a download runs) */
+    removeTools: () => invoke('youtube:removeTools'),
+    onProgress: (cb: (s: YtStatus) => void) => on('youtube:progress', cb)
   },
   pres: {
     detect: (): Promise<{ powerpoint: boolean; libreoffice: string | null }> => invoke('pres:detect'),

@@ -69,6 +69,12 @@ dialogs can run against it. Stop it with Ctrl+C (the launcher ends the whole
 process tree) or `taskkill /F /T /IM ICCWorship.exe`. For a quick automated check that the packaged app starts, its
 windows render and its fuses are set, run `pnpm packaged-check` (CI runs it too).
 
+**YouTube downloads** run without the internet in the dev build: `pnpm e2e:launch` serves the download tools from a
+slow local server (`scripts/e2e/fakeTools.mjs`, via `ICCWORSHIP_TEST_TOOLS`) and runs a stand-in for yt-dlp
+(`scripts/e2e/fake-ytdlp.mjs`, via `ICCWORSHIP_TEST_YTDLP`) whose video id picks the scenario (list in
+`test-cases/07-media.md`). `pnpm e2e:launch --real-youtube` uses the real tools and YouTube instead (needs the
+internet; for a manual check). A packaged app ignores both switches, so those cases need the dev build.
+
 Then ask Claude to "use the iccworship-app tools to run TC-LIVE-01 … ". Stop the app with Ctrl+C.
 
 ### How the pieces connect

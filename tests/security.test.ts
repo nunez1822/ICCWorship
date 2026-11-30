@@ -229,6 +229,10 @@ describe('sanitizeSettingsPatch', () => {
       serverEnabled: false
     })
   })
+  it('drops Object.prototype names instead of throwing or saving them (found by tests/fuzz.test.ts)', () => {
+    expect(sanitizeSettingsPatch(JSON.parse('{"__proto__": 1, "uiLang": "en"}'))).toEqual({ uiLang: 'en' })
+    expect(sanitizeSettingsPatch({ constructor: 'x', toString: 1, hasOwnProperty: true, valueOf: null })).toEqual({})
+  })
   it('drops invalid values instead of throwing (a half-typed port must not break the field)', () => {
     expect(sanitizeSettingsPatch({ serverPort: 8 })).toEqual({})
     expect(sanitizeSettingsPatch({ serverPort: 70000 })).toEqual({})

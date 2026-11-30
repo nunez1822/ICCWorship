@@ -34,7 +34,12 @@ Do **not** fix bugs during the run — record them. Read `docs/e2e_testing/READM
    `src/`), in step 2 run `pnpm e2e:launch --packaged`, and stop it with `taskkill /F /T /IM ICCWorship.exe`.
    A packaged app ignores `ICCWORSHIP_E2E`, so the `window.api.e2e` dialog hooks don't exist there: mark cases
    that need a native file dialog ⚠️ Blocked — packaged instead of running them. Say in the report that the run
-   used the packaged build.
+   used the packaged build. The YouTube download cases (TC-MED-14…27, TC-SONG-22/23, TC-BAK-26/27, TC-RES-38/39,
+   TC-SEC-24…26) also need the dev build: mark them ⚠️ Blocked — packaged.
+7. YouTube downloads: the dev-build launch uses fakes, no internet (`ICCWORSHIP_TEST_TOOLS`: the tools from a slow
+   local server; `ICCWORSHIP_TEST_YTDLP`: `scripts/e2e/fake-ytdlp.mjs` instead of yt-dlp). The video id picks the
+   scenario (see the header of `07-media.md`). `pnpm e2e:launch --real-youtube` uses the real tools and YouTube:
+   only for a manual check, never in a regular run.
 
 ## 4. Run each case
 - Follow the steps literally. Prefer `browser_snapshot` + accessible names over guessing coordinates.

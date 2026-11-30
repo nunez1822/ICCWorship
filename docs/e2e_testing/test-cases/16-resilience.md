@@ -385,3 +385,49 @@ projector first — earlier crashes in the last minute count toward the limit.
 - A plan scripture item with RV1909 as its main version and KJV as its second (the sample plan's John 3:16-17) shows
   the KJV text alone, with the warning "One of this item's Bible versions is not installed on this computer: showing
   the other one." (never an empty screen).
+
+### TC-RES-38 · The operator window restarts in the middle of a YouTube download  `P1`
+**Pre:** `pnpm e2e:launch` (dev build: the YouTube fakes, see 07-media).
+**Steps**
+1. Media → **▶️ From YouTube** → `https://youtu.be/slowSong000`, **Music only** → **Download**.
+2. While it downloads, reload the operator window (Ctrl+R, or crash it as in TC-RES-* with `Page.crash` and choose
+   "Restart the window").
+3. Go to Media.
+**Expected**
+- 2/3: the download carries on in the background; after the restart the **⏳ YouTube nn%** pill shows on the Media page.
+- When it ends: the 🎧 card is in the library and "Added: …" is shown once (not again after another reload).
+- Nothing is left in `.e2e-data/.userdata/tools/downloads/`.
+
+### TC-RES-39 · Closing the app in the middle of a YouTube download  `P1`
+**Steps**
+1. Start `https://youtu.be/slowSong000`. Close ICCWorship (File → Quit, or the window's ✕) while it downloads.
+2. Start ICCWorship again (`pnpm e2e:launch --keep`).
+**Expected**
+- 1: the app closes normally; no download process (`node` running `fake-ytdlp.mjs`, or `yt-dlp.exe` / `ffmpeg.exe`
+  with real tools) is left in Task Manager.
+- 2: no card was added and no error is shown; `.e2e-data/.userdata/tools/downloads/` and `tmp/` are empty.
+- Same while the tools themselves are downloading (fresh data, quit during "Step 1 of 2") and during Settings →
+  **🔄 Update tools**: the app closes at once (not held up by the download), the log says
+  `youtube: stopping (download; the app is closing)` (or `update`), and the next download resumes the tools from
+  their `.download` file.
+
+### TC-RES-40 · Closing the app while a finished download is being saved  `P2` (manual)
+**Pre:** the data folder on another drive than the tools (a USB stick: `ICCWORSHIP_DATA=E:\ICCWorship pnpm
+e2e:launch`), so the downloaded file is copied, not renamed. A large video (with `--real-youtube`) makes the copy
+take a few seconds.
+**Steps**
+1. Download the video. As soon as the dialog says "Finishing…" and **⏹ Cancel** has gone, close ICCWorship.
+2. Start it again.
+**Expected**
+- 1: the window closes, and the app ends a moment later, once the file is saved. The log says
+  `quitting once the YouTube download is saved`, then `youtube: download done`, then `quitting`.
+- 2: the video is in Media and plays. `media/` holds no `.tmp` file and no file that no card uses.
+
+### TC-RES-41 · The main window hidden behind another program doesn't ding  `P1` (manual, long)
+**Steps**
+1. Start ICCWorship (`pnpm e2e:launch`). Maximize another program over it, so that the main window is completely
+   covered (or minimize the main window). Leave it like that for 10 minutes.
+2. Come back to ICCWorship.
+**Expected**
+- 1: no warning sound and no "The ICCWorship window is not responding." question.
+- 2: the log has no `operator window stopped responding` line for that time.

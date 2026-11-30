@@ -5,7 +5,7 @@
  */
 import type { VoicePreset } from '@shared/types'
 import type { StereoCheck } from '@shared/vocalRemoval'
-import { MAX_SOURCE_BYTES } from '@shared/tracks'
+import { MAX_MINUTES, MAX_SOURCE_BYTES } from '@shared/tracks'
 import { releaseAudio } from './media'
 import AudioTrackWorker from './audioTrack.worker?worker&inline'
 
@@ -28,8 +28,7 @@ export type WorkerOut =
   | { type: 'done'; ogg: Uint8Array; removedRatio?: number }
   | { type: 'error'; code: TrackErrorCode }
 
-/** longest song accepted (memory: ~20 min of 48 kHz stereo is ~460 MB while decoding) */
-export const MAX_MINUTES = 20
+export { MAX_MINUTES }
 
 /** the bytes of a picked file (main checks it was picked in a dialog) or of a media-library item (media:// URL) */
 export async function readSource(src: { path: string } | { url: string }): Promise<Uint8Array> {

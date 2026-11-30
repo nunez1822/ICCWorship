@@ -75,6 +75,9 @@ export function isOggBytes(b: Uint8Array): boolean {
 export const MAX_TRACK_BYTES = 60 * 1024 * 1024
 /** the largest audio file the operator may pick to make a track from */
 export const MAX_SOURCE_BYTES = 200 * 1024 * 1024
+/** longest song a track is made from (memory: ~20 min of 48 kHz stereo is ~460 MB while decoding; a YouTube
+ *  download meant for a backing track is refused above this before it starts, see @shared/ytDownload) */
+export const MAX_MINUTES = 20
 
 const ms = (v: number) => Math.round(v * 1000) / 1000
 
