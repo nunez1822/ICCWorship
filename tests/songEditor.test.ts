@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { isDefaultLabel, linesChoices, moveItem, nextSectionLabel, retype, sectionTypeOf, songOrder, withoutSection } from '@shared/songEditor'
-import type { SongSection } from '@shared/types'
+import {
+  breaksTiming,
+  isDefaultLabel,
+  linesOther,
+  moveItem,
+  nextSectionLabel,
+  retype,
+  sectionTypeOf,
+  songOrder,
+  timingFits,
+  withoutSection
+} from '@shared/songEditor'
+import { slidesTimingKey, songToSlides } from '@shared/slides'
+import type { Song, SongSection } from '@shared/types'
 
 const sec = (id: string, type: SongSection['type'], label: string): SongSection => ({ id, type, label, en: '', es: '' })
 const sections = [sec('v1', 'verse', 'Verse 1'), sec('c', 'chorus', 'Chorus'), sec('v2', 'verse', 'Verse 2')]
@@ -39,6 +51,21 @@ describe('section names', () => {
     expect(isDefaultLabel('Verse 2b', 'verse')).toBe(false)
     expect(isDefaultLabel('Chorus', 'verse')).toBe(false)
   })
+  it('never gives two sections the same name', () => {
+    // a verse deleted: the next one fills the gap
+    expect(nextSectionLabel('verse', [sec('a', 'verse', 'Verse 1'), sec('c', 'verse', 'Verse 3')])).toBe('Verse 2')
+    expect(nextSectionLabel('chorus', [sec('c2', 'chorus', 'Chorus 2')])).toBe('Chorus')
+    expect(nextSectionLabel('chorus', [sec('c', 'chorus', 'Chorus'), sec('c3', 'chorus', 'Chorus 2')])).toBe('Chorus 3')
+    // a typed name that looks like ours still counts as taken
+    expect(nextSectionLabel('verse', [sec('x', 'other', 'Verse 1')])).toBe('Verse 2')
+  })
+  it('a type changed by mistake and back gets its own name back, not a copy of another', () => {
+    const song = [sec('v1', 'verse', 'Verse 1'), sec('v2', 'verse', 'Verse 2'), sec('v3', 'verse', 'Verse 3'), sec('c', 'chorus', 'Chorus')]
+    const asChorus = retype(song[1], 'chorus', song)
+    expect(asChorus.label).toBe('Chorus 2')
+    const after = song.map((x) => (x.id === 'v2' ? asChorus : x))
+    expect(retype(asChorus, 'verse', after).label).toBe('Verse 2')
+  })
   it('a new type renames a given name, never a typed one', () => {
     expect(retype(sections[2], 'bridge', sections)).toMatchObject({ type: 'bridge', label: 'Bridge' })
     expect(retype(sections[2], 'chorus', sections)).toMatchObject({ type: 'chorus', label: 'Chorus 2' })
@@ -61,10 +88,38 @@ describe('preview helpers', () => {
     expect(sectionTypeOf({ sections }, 'Chorus')).toBe('chorus')
     expect(sectionTypeOf({ sections }, 'Nope')).toBeUndefined()
   })
-  it('offers the usual lines-per-slide choices plus the song’s own', () => {
-    expect(linesChoices(4)).toEqual([2, 3, 4, 5, 6])
-    expect(linesChoices(9)).toEqual([2, 3, 4, 5, 6, 9])
-    expect(linesChoices(1)).toEqual([1, 2, 3, 4, 5, 6])
-    expect(linesChoices(40)).toEqual([2, 3, 4, 5, 6])
+  it('offers every other number of lines beside the usual buttons, and the song’s own odd one', () => {
+    expect(linesOther(4)).toEqual([1, 7, 8, 9, 10, 11, 12])
+    expect(linesOther(9)).toEqual([1, 7, 8, 9, 10, 11, 12])
+    expect(linesOther(40)).toEqual([1, 7, 8, 9, 10, 11, 12, 40]) // an imported song keeps showing what it has
+  })
+})
+
+describe('recorded timing and layout edits', () => {
+  const base: Song = {
+    id: 's',
+    title: 'T',
+    tags: [],
+    linesPerSlide: 4,
+    arrangement: [],
+    createdAt: 0,
+    updatedAt: 0,
+    sections: [
+      { id: 'v1', type: 'verse', label: 'Verse 1', en: 'a\nb', es: '' },
+      { id: 'c', type: 'chorus', label: 'Chorus', en: 'c\nd', es: '' }
+    ]
+  }
+  const slides = songToSlides(base)
+  const timed: Song = { ...base, track: { url: 'u', sourceName: '', vocalsRemoved: false, timings: [1, 5], timingsKey: slidesTimingKey(slides) } }
+  it('knows when the timing fits', () => {
+    expect(timingFits(timed)).toBe(true)
+    expect(timingFits(base)).toBe(false)
+  })
+  it('a renamed, reordered or re-split song breaks it; a typo does not', () => {
+    expect(breaksTiming(timed, { sections: [timed.sections[0], { ...timed.sections[1], label: 'Bridge' }] })).toBe(true)
+    expect(breaksTiming(timed, { arrangement: ['c', 'v1'] })).toBe(true)
+    expect(breaksTiming(timed, { linesPerSlide: 1 })).toBe(true)
+    expect(breaksTiming(timed, { sections: [{ ...timed.sections[0], en: 'a\nB' }, timed.sections[1]] })).toBe(false)
+    expect(breaksTiming(base, { linesPerSlide: 1 })).toBe(false) // nothing recorded: nothing to break
   })
 })

@@ -117,9 +117,15 @@ function isFormControl(x: unknown): x is ReactElement<{ id?: string }> {
   return isValidElement(x) && typeof x.type === 'string' && ['input', 'select', 'textarea'].includes(x.type)
 }
 
-export function Seg<T extends string>(p: { value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void }) {
+export function Seg<T extends string>(p: {
+  value: T
+  options: { value: T; label: ReactNode; title?: string }[]
+  onChange: (v: T) => void
+  /** what the choice is about, for screen readers (the buttons alone say just "2, 3, 4…") */
+  label?: string
+}) {
   return (
-    <div className="seg">
+    <div className="seg" role="group" aria-label={p.label}>
       {p.options.map((o) => (
         <button
           key={o.value}

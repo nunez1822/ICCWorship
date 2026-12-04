@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { SectionType, Song, SongSection, Slide } from '@shared/types'
 import { songName, songToSlides, uid } from '@shared/slides'
 import { songToOpenLyrics } from '@shared/songImport'
-import { linesChoices, moveItem, nextSectionLabel, retype, sectionTypeOf, songOrder, withoutSection } from '@shared/songEditor'
+import { breaksTiming, LINES_COMMON, linesOther, moveItem, nextSectionLabel, retype, sectionTypeOf, songOrder, withoutSection } from '@shared/songEditor'
 import { DEFAULT_ITEM_TRACK } from '@shared/tracks'
 import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
 import { useApp } from '../../store'
@@ -17,8 +17,13 @@ const TYPES: SectionType[] = ['verse', 'chorus', 'pre', 'bridge', 'tag', 'intro'
 const ADD_TYPES: SectionType[] = ['verse', 'chorus', 'bridge', 'pre', 'tag']
 
 type Tab = 'lyrics' | 'details' | 'track'
-/** the tab stays when the operator moves to another song (doing the backing tracks of a whole list) */
+const TABS: Tab[] = ['lyrics', 'details', 'track']
+/** the tab stays when the operator moves to another song in the list (doing the backing tracks of a whole list) */
 let lastTab: Tab = 'lyrics'
+/** a new or imported song opens on its words */
+export function openOnLyrics(): void {
+  lastTab = 'lyrics'
+}
 
 /**
  * The song editor (like ProPresenter's and Planning Center's): the words first, the song order as a colored bar at
@@ -27,7 +32,13 @@ let lastTab: Tab = 'lyrics'
 export function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => void }) {
   const { t } = useTranslation()
   const s = useApp()
-  const [tab, setTabState] = useState<Tab>(lastTab)
+  // sent here from elsewhere: Media's "Use as a song's backing track…" needs the track tab (its window opens there), the
+  // Live page's song button the words; moving through the list keeps the last tab
+  const [tab, setTabState] = useState<Tab>(() => {
+    const f = s.focus
+    if (f?.page === 'songs' && f.id === song.id) return f.track ? 'track' : 'lyrics'
+    return lastTab
+  })
   const setTab = (x: Tab) => {
     lastTab = x
     setTabState(x)
@@ -35,6 +46,21 @@ export function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => v
   const save = (patch: Partial<Song>) => {
     void s.save('songs', { ...song, ...patch, updatedAt: Date.now() })
     songEdited(song.id) // live on screen? refresh it in place
+  }
+  /** a change to the slides' layout (order, names, lines): if it makes the recorded timing stop fitting, say so now */
+  const saveLayout = (patch: Partial<Song>) => {
+    const breaks = breaksTiming(song, patch, s.settings.ccliLicense)
+    save(patch)
+    if (breaks) s.toast(t('songs.timingBroken'), 'info', 10_000)
+  }
+  /** ← → move between the tabs (and stay out of the slide shortcuts) */
+  const tabKeys = (e: KeyboardEvent, i: number) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    e.stopPropagation()
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]
+    setTab(next)
+    requestAnimationFrame(() => document.getElementById(`song-tab-${next}`)?.focus())
   }
   const slides = useMemo(() => songToSlides(song, { ccliLicense: s.settings.ccliLicense }), [song, s.settings.ccliLicense])
 
@@ -101,16 +127,28 @@ export function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => v
       </div>
 
       <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
-        {(['lyrics', 'details', 'track'] as Tab[]).map((x) => (
-          <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>
+        {TABS.map((x, i) => (
+          <button
+            key={x}
+            id={`song-tab-${x}`}
+            role="tab"
+            aria-selected={tab === x}
+            aria-controls="song-tab-panel"
+            tabIndex={tab === x ? 0 : -1}
+            className={tab === x ? 'on' : ''}
+            onClick={() => setTab(x)}
+            onKeyDown={(e) => tabKeys(e, i)}
+          >
             {x === 'lyrics' ? `🎤 ${t('songs.tabLyrics')}` : x === 'details' ? `ℹ ${t('songs.tabDetails')}` : `🎵 ${t('track.title')}${song.track ? ' ✓' : ''}`}
           </button>
         ))}
       </div>
 
-      {tab === 'lyrics' && <Lyrics song={song} slides={slides} save={save} />}
-      {tab === 'details' && <Details song={song} save={save} />}
-      {tab === 'track' && <BackingTrackCard song={song} />}
+      <div id="song-tab-panel" role="tabpanel" aria-labelledby={`song-tab-${tab}`}>
+        {tab === 'lyrics' && <Lyrics song={song} slides={slides} save={save} saveLayout={saveLayout} />}
+        {tab === 'details' && <Details song={song} save={save} />}
+        {tab === 'track' && <BackingTrackCard song={song} />}
+      </div>
     </div>
   )
 }
@@ -130,21 +168,38 @@ function ShowNow({ song, slides }: { song: Song; slides: Slide[] }) {
       ...(withTrack && song.track ? { track: { src: song.track.url, volume: 1 } } : {})
     })
   }
+  const toggle = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
+    const items = () => [...(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    items()[0]?.focus()
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
-    // Esc closes the menu — and must not also reach the live shortcuts (Esc there clears the screen)
-    const esc = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+    const left = (e: FocusEvent) => !box.current?.contains(e.relatedTarget as Node | null) && setOpen(false)
+    // the menu's keys stay in the menu — Esc there would clear the screen, ↓ / Space would move the slides
+    const keys = (e: globalThis.KeyboardEvent) => {
+      const list = items()
+      const at = list.indexOf(document.activeElement as HTMLElement)
+      const go = (i: number) => list[(i + list.length) % list.length]?.focus()
+      if (e.key === 'Escape') {
+        setOpen(false)
+        toggle.current?.focus()
+      } else if (e.key === 'ArrowDown') go(at + 1)
+      else if (e.key === 'ArrowUp') go(at - 1)
+      else if (e.key === 'Home') go(0)
+      else if (e.key === 'End') go(list.length - 1)
+      else if ((e.key === ' ' || e.key === 'Enter') && at >= 0) list[at].click()
+      else return
       e.stopPropagation()
       e.preventDefault()
-      setOpen(false)
     }
     document.addEventListener('pointerdown', away)
-    window.addEventListener('keydown', esc, true)
+    box.current?.addEventListener('focusout', left)
+    window.addEventListener('keydown', keys, true)
+    const el = box.current
     return () => {
       document.removeEventListener('pointerdown', away)
-      window.removeEventListener('keydown', esc, true)
+      el?.removeEventListener('focusout', left)
+      window.removeEventListener('keydown', keys, true)
     }
   }, [open])
   return (
@@ -154,6 +209,7 @@ function ShowNow({ song, slides }: { song: Song; slides: Slide[] }) {
       </button>
       {song.track && (
         <button
+          ref={toggle}
           className="btn live"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -181,16 +237,22 @@ function ShowNow({ song, slides }: { song: Song; slides: Slide[] }) {
 
 /** The song order: the sections as sung, as colored chips — drag (or Shift+← →) to reorder, × to take one out. */
 function SongOrder({ song, save }: { song: Song; save: (p: Partial<Song>) => void }) {
+  // (save here is the editor's saveLayout: an order change can stop the recorded timing fitting)
   const { t } = useTranslation()
   const order = songOrder(song)
   const dragFrom = useRef<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const byId = new Map(song.sections.map((x) => [x.id, x]))
-  const setOrder = (next: string[]) => save({ arrangement: next })
+  /** a new order (nothing saved when it is the same: an "as written" song must not turn into a fixed order) */
+  const setOrder = (next: string[]) => {
+    if (next.length === order.length && next.every((id, i) => id === order[i])) return
+    save({ arrangement: next })
+  }
   const drop = (e: DragEvent, to: number) => {
+    if (dragFrom.current === null) return // not one of our chips (text dragged from the lyrics or another program)
     e.preventDefault()
     setOver(null)
-    if (dragFrom.current !== null) setOrder(moveItem(order, dragFrom.current, to))
+    setOrder(moveItem(order, dragFrom.current, to))
     dragFrom.current = null
   }
   const keys = (e: KeyboardEvent, i: number) => {
@@ -221,12 +283,17 @@ function SongOrder({ song, save }: { song: Song; save: (p: Partial<Song>) => voi
                 e.dataTransfer.effectAllowed = 'move'
               }}
               onDragOver={(e) => {
+                if (dragFrom.current === null) return
                 e.preventDefault()
                 setOver(i)
               }}
               onDragLeave={() => setOver((o) => (o === i ? null : o))}
               onDrop={(e) => drop(e, i)}
-              onDragEnd={() => setOver(null)}
+              onDragEnd={() => {
+                // a drag let go elsewhere (cancelled) must not move a chip on the next drop
+                dragFrom.current = null
+                setOver(null)
+              }}
               style={{ cursor: 'grab', paddingRight: 2 }}
             >
               <button
@@ -279,7 +346,7 @@ function SongOrder({ song, save }: { song: Song; save: (p: Partial<Song>) => voi
   )
 }
 
-function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p: Partial<Song>) => void }) {
+function Lyrics({ song, slides, save, saveLayout }: { song: Song; slides: Slide[]; save: (p: Partial<Song>) => void; saveLayout: (p: Partial<Song>) => void }) {
   const { t } = useTranslation()
   const s = useApp()
   const theme = s.themes.find((x) => x.id === s.settings.defaultThemeId) || s.themes[0]
@@ -297,17 +364,18 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
   const remove = (sec: SongSection) => {
     // words would be lost: ask first (an empty section just goes)
     if ((sec.en.trim() || sec.es.trim()) && !confirmDel(t('songs.confirmDeleteSection', { label: sec.label }))) return
-    save(withoutSection(song, sec.id))
+    saveLayout(withoutSection(song, sec.id))
   }
   const add = (type: SectionType) => {
     const sec: SongSection = { id: uid().slice(0, 8), type, label: nextSectionLabel(type, song.sections), en: '', es: '' }
-    save({ sections: [...song.sections, sec], arrangement: song.arrangement.length ? [...song.arrangement, sec.id] : [] })
+    // a fixed order gets the new section at its end (from the order as sung: unknown ids in it are not kept)
+    saveLayout({ sections: [...song.sections, sec], arrangement: song.arrangement.length ? [...songOrder(song), sec.id] : [] })
     requestAnimationFrame(() => document.getElementById(`sec-${sec.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
   }
 
   return (
     <>
-      <SongOrder song={song} save={save} />
+      <SongOrder song={song} save={saveLayout} />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 20 }}>
         <div>
           <div className="row wrap" style={{ marginBottom: 8, gap: 8 }}>
@@ -346,7 +414,10 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                   style={{ height: 28 }}
                   value={sec.type}
                   aria-label={t('songs.sectionType')}
-                  onChange={(e) => setSection(sec.id, retype(sec, e.target.value as SectionType, song.sections))}
+                  onChange={(e) => {
+                    const next = retype(sec, e.target.value as SectionType, song.sections)
+                    saveLayout({ sections: song.sections.map((x) => (x.id === sec.id ? next : x)) })
+                  }}
                 >
                   {TYPES.map((ty) => (
                     <option key={ty} value={ty}>
@@ -363,7 +434,7 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                   onChange={(e) => setSection(sec.id, { label: e.target.value })}
                 />
                 <span style={{ flex: 1 }} />
-                <button className="btn sm ghost" title={t('songs.addToOrderHelp')} onClick={() => save({ arrangement: [...order, sec.id] })}>
+                <button className="btn sm ghost" title={t('songs.addToOrderHelp')} onClick={() => saveLayout({ arrangement: [...order, sec.id] })}>
                   ＋ {t('songs.addToOrderShort')}
                 </button>
                 <button
@@ -371,7 +442,7 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                   disabled={i === 0}
                   aria-label={t('songs.moveUp')}
                   title={t('songs.moveUp')}
-                  onClick={() => save({ sections: moveItem(song.sections, i, i - 1) })}
+                  onClick={() => saveLayout({ sections: moveItem(song.sections, i, i - 1) })}
                 >
                   ↑
                 </button>
@@ -380,7 +451,7 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                   disabled={i === song.sections.length - 1}
                   aria-label={t('songs.moveDown')}
                   title={t('songs.moveDown')}
-                  onClick={() => save({ sections: moveItem(song.sections, i, i + 1) })}
+                  onClick={() => saveLayout({ sections: moveItem(song.sections, i, i + 1) })}
                 >
                   ↓
                 </button>
@@ -401,7 +472,7 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                     style={{ width: '100%' }}
                     rows={Math.max(4, sec.en.split('\n').length + 1)}
                     value={sec.en}
-                    aria-label={`${sec.label} — English`}
+                    aria-label={t('songs.lyricsIn', { label: sec.label, lang: 'English' })}
                     onChange={(e) => setSection(sec.id, { en: e.target.value })}
                   />
                 </div>
@@ -412,7 +483,7 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
                     style={{ width: '100%' }}
                     rows={Math.max(4, sec.es.split('\n').length + 1)}
                     value={sec.es}
-                    aria-label={`${sec.label} — Español`}
+                    aria-label={t('songs.lyricsIn', { label: sec.label, lang: 'Español' })}
                     onChange={(e) => setSection(sec.id, { es: e.target.value })}
                   />
                 </div>
@@ -436,10 +507,26 @@ function Lyrics({ song, slides, save }: { song: Song; slides: Slide[]; save: (p:
           <div className="row wrap" style={{ gap: 6 }} title={t('songs.linesHelp')}>
             <span className="small">{t('songs.linesPerSlide')}</span>
             <Seg<string>
+              label={t('songs.linesPerSlide')}
               value={String(song.linesPerSlide)}
-              onChange={(v) => save({ linesPerSlide: +v })}
-              options={linesChoices(song.linesPerSlide).map((n) => ({ value: String(n), label: String(n) }))}
+              onChange={(v) => saveLayout({ linesPerSlide: +v })}
+              options={LINES_COMMON.map((n) => ({ value: String(n), label: String(n) }))}
             />
+            {/* every other number (1, 7–12): the old number box allowed them, and some songs use them */}
+            <select
+              className="select"
+              style={{ height: 30, width: 'auto' }}
+              aria-label={t('songs.linesMore')}
+              value={LINES_COMMON.includes(song.linesPerSlide) ? '' : String(song.linesPerSlide)}
+              onChange={(e) => e.target.value && saveLayout({ linesPerSlide: +e.target.value })}
+            >
+              <option value="">{t('songs.linesMore')}</option>
+              {linesOther(song.linesPerSlide).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="col" style={{ maxHeight: 'calc(100vh - 300px)', overflow: 'auto', gap: 8 }}>
             {theme &&

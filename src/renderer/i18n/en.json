@@ -299,7 +299,10 @@
     "addSection": "Add a section:",
     "linesHelp": "No slide has more lines than this. A blank line in the lyrics also starts a new slide.",
     "ccli": "CCLI song number",
-    "detailsHelp": "The author and copyright show in small print on the song's first slide. The CCLI number goes into the song usage report (Reports)."
+    "detailsHelp": "The author and copyright show in small print on the song's first slide. The CCLI number goes into the song usage report (Reports).",
+    "timingBroken": "This change means the backing track's recorded timing no longer fits the slides: the lyrics won't follow the music until it's recorded again (Backing track tab → ⏱ Record timing).",
+    "lyricsIn": "{{label}} — {{lang}} lyrics",
+    "linesMore": "Other…"
   },
   "bible": {
     "title": "Bible",

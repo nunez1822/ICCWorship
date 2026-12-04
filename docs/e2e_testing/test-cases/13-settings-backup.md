@@ -323,7 +323,7 @@ leaves it in `out/`, so a test run may have one.
 ### TC-BAK-15 · A manual backup carries the backing tracks; restoring it brings them back  `P1`
 **Pre:** a song with a backing track (TC-SONG-12)
 **Steps**
-1. **Back up now** to `.e2e-data/backup-tracks.zip`. 2. Settings → song → **Remove** the backing track.
+1. **Back up now** to `.e2e-data/backup-tracks.zip`. 2. Songs → the song → **🎵 Backing track** tab → **Remove** the backing track.
 3. Restore `backup-tracks.zip`.
 **Expected**
 - Step 1: the zip has `tracks/<songId>-<digits>.ogg`, stored uncompressed (same size as the file in `.e2e-data/tracks/`).

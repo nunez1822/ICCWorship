@@ -101,6 +101,9 @@ Backing-track fixture: `tests/fixtures/sample-stereo.mp3` — 12 s, 1 kHz tone i
 - The text is inserted where it was dropped (dropping text into a text box works as in any program). The page
   does not navigate anywhere.
 
+> **Backing-track buttons** (**＋ Add backing track…**, **Replace…**, **Remove**, **⏱ Record / Edit timing**, the
+> card and its badges) are on the song's **🎵 Backing track** tab: open it first in every case below.
+
 ### TC-SONG-12 · Add a backing track that already has no singing ("Use as is")  `P1`
 **Setup** (once; the "Track Test" song used by the backing-track cases — placeholder lyrics):
 ```js
@@ -128,7 +131,7 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 ### TC-SONG-13 · Remove a backing track  `P2`
 **Pre:** TC-SONG-12
 **Steps**
-1. Songs → "Track Test" → **Remove** → accept the confirm (stub `window.confirm = () => true` in the same call).
+1. Songs → "Track Test" → **🎵 Backing track** tab → **Remove** → accept the confirm (stub `window.confirm = () => true` in the same call).
 **Expected**
 - Toast "Backing track removed."; the card says "No backing track…"; the tab loses its ✓ and **● Show now** its ▾.
 - The `.ogg` file is gone from `.e2e-data/tracks/` (unless the song is the live item: then it goes once another item
@@ -170,7 +173,7 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 ### TC-SONG-17 · Record the timing, fix one slide, play it back  `P1`
 **Pre:** TC-SONG-12 ("Track Test", 3 slides, with its track)
 **Steps**
-1. "Track Test" → **⏱ Record timing** → **⏺ Record**. Press `Space` about 1 s, 3 s and 6 s into the music.
+1. "Track Test" → **🎵 Backing track** tab → **⏱ Record timing** → **⏺ Record**. Press `Space` about 1 s, 3 s and 6 s into the music.
 2. **⏹ Stop** (if the music still plays). On slide 2's row, press the red **⏺** ("Record from slide 2"), press
    `Space` about 1 s after the music starts, then **⏹ Stop**.
 3. Tab to the cue marked **2** on the picture and press `→`, then `Shift+→`; type `2` in slide 1's time box + Enter,
@@ -222,7 +225,7 @@ the sample again. Repeat 3 times.
 can be done: Replace "Track Test"'s track first with `ffmpeg -f lavfi -i "sine=frequency=440:duration=360" -ac 2 .e2e-data/tmp/six-min.mp3`); a second file queued
 (`window.api.e2e.queueOpenFiles([...])`)
 **Steps**
-1. Songs → "Track Test" → **Replace…** → choose the file → **Use it as is**. 2. `Esc`. 3. `Space`.
+1. Songs → "Track Test" → **🎵 Backing track** tab → **Replace…** → choose the file → **Use it as is**. 2. `Esc`. 3. `Space`.
 4. Double-click another plan item.
 **Expected**
 - Steps 2–3: the music fades out and comes back where it was (no "can't be played" toast): the old `.ogg` is still
@@ -281,7 +284,8 @@ node -e "const n=8000*2400,b=Buffer.alloc(44+n,128);b.write('RIFF',0);b.writeUIn
 2. Search `grace` and choose **Amazing Grace**.
 **Expected**
 - 1: "Which song is this music for?" with a search and every song (a 🎵 badge on those that already have a track).
-- 2: Songs opens on Amazing Grace with its backing track window already holding that music. Closing it and coming
+- 2: Songs opens on Amazing Grace, on its **🎵 Backing track** tab (whatever tab was open before), with its backing
+  track window already holding that music. Closing it and coming
   back to the song later doesn't open it again.
 
 ### TC-SONG-25 · Music that arrives while the backing track window is busy waits in the list  `P2`
@@ -427,5 +431,15 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
 - 4: the menu has **● Show the lyrics only** and **🎵 Show with track**; `Esc` closes it and does **not** clear the
   screen; the second choice plays the song with its track (`live.video.track` true). A click elsewhere closes the menu.
 - With data opened read-only (TC-BAK-08) the note reads "⚠ Read-only: changes are not saved".
+- Names never repeat: with Verse 1–3 and a Chorus, change Verse 2's type to Chorus ("Chorus 2") and back (it is
+  "Verse 2" again, not a second "Verse 3"); delete Verse 2 and press **＋ Verse**: the new one is "Verse 2".
+- On "Track Test" with recorded timing (TC-SONG-17): changing a section's type, moving a section, a song-order change or
+  another **Lines on each slide** shows at once "This change means the backing track's recorded timing no longer
+  fits…" (fixing a word does not). Dropping text dragged from a lyrics box onto a chip changes nothing; dropping a
+  chip back on itself saves nothing (an "as written" song stays as written, no ↺).
+- **Lines on each slide**: **Other…** offers 1 and 7–12; a song saved with 9 shows 9 there.
+- Keyboard: ← → on a focused tab switch tabs; with the ▾ menu open the focus is in it, ↓ ↑ move, Space / Enter
+  choose, Tab away closes it — none of these move the live screen.
+- **＋ New song** and an import open on **🎤 Lyrics** even if another tab was open; the Live page's song button too.
 - In Spanish: tabs **Letra / Detalles / Pista de acompañamiento**, **Orden del canto**, **↺ Como está escrito**,
   **Líneas por diapositiva**.

@@ -299,7 +299,10 @@
     "addSection": "Agregar una sección:",
     "linesHelp": "Ninguna diapositiva tiene más líneas que esto. Una línea en blanco en la letra también empieza una diapositiva nueva.",
     "ccli": "Número CCLI del canto",
-    "detailsHelp": "El autor y los derechos se ven en letra pequeña en la primera diapositiva del canto. El número CCLI va al informe de uso de cantos (Informes)."
+    "detailsHelp": "El autor y los derechos se ven en letra pequeña en la primera diapositiva del canto. El número CCLI va al informe de uso de cantos (Informes).",
+    "timingBroken": "Con este cambio los tiempos grabados de la pista ya no coinciden con las diapositivas: la letra no seguirá la música hasta grabarlos de nuevo (pestaña Pista de acompañamiento → ⏱ Grabar tiempos).",
+    "lyricsIn": "{{label}} — letra en {{lang}}",
+    "linesMore": "Otro…"
   },
   "bible": {
     "title": "Biblia",

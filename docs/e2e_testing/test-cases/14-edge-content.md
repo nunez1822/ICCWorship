@@ -184,6 +184,9 @@ foreach ($s in @(@(16,16,'tiny'), @(1080,4000,'tall'), @(6000,400,'wide'))) { $b
 **Expected**
 - Items are letterboxed (aspect kept, not stretched); background covers the screen without distortion; lyrics readable.
 
+> **Backing-track buttons** (**＋ Add backing track…**, **Replace…**, **Remove**, **⏱ Record / Edit timing**, the
+> card and its badges) are on the song's **🎵 Backing track** tab: open it first in every case below.
+
 ### TC-EDGE-20 · A damaged audio file makes no track and says why  `P1`
 **Setup:** `node -e "require('fs').writeFileSync('.e2e-data/tmp/broken.mp3', Buffer.alloc(5000, 7))"`
 **Steps**
@@ -223,7 +226,8 @@ foreach ($s in @(@(16,16,'tiny'), @(1080,4000,'tall'), @(6000,400,'wide'))) { $b
 1. "Track Test" → **＋ Chorus** and type one line in it (4 slides now). 2. **▾** next to Show now → **🎵 Show with track**.
 3. Delete that chorus (🗑, accept the question); then fix a word in a line (a typo, no line added); Show with track again.
 **Expected**
-- Step 1: the card's badge becomes "⚠ timing out of date".
+- Step 1: at once the message "This change means the backing track's recorded timing no longer fits…"; on the
+  **🎵 Backing track** tab the card's badge reads "⚠ timing out of date".
 - Step 2: the lyrics start on slide 1 (no intro), nothing moves by itself, and one message says the timing no longer
   fits ("…advance by hand, or record the timing again").
 - Step 3: the badge is "⏱ timing" again and the lyrics follow (a typo doesn't break the timing).

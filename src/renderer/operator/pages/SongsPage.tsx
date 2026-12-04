@@ -7,7 +7,7 @@ import { useApp } from '../store'
 import { songEdited } from '../liveControl'
 import { Field, Modal } from '../../components/ui'
 import { filterSongs } from '../../lib/songSearch'
-import { SongEditor } from './songs/SongEditor'
+import { openOnLyrics, SongEditor } from './songs/SongEditor'
 
 function blankSong(title: string): Song {
   const t = Date.now()
@@ -47,6 +47,7 @@ export function SongsPage() {
               style={{ flex: 1 }}
               onClick={async () => {
                 const n = blankSong(t('songs.newTitle'))
+                openOnLyrics() // a new song is about its words
                 // Switch the editor to the new song *before* awaiting the disk write.
                 // (s.save updates the list synchronously.) Awaiting first left the old
                 // song's editor on screen for a moment, so a fast typist renamed it.
@@ -89,6 +90,7 @@ export function SongsPage() {
           onClose={() => setImporting(false)}
           onDone={(id) => {
             setImporting(false)
+            openOnLyrics()
             if (id) setSelId(id)
           }}
         />
