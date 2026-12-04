@@ -191,11 +191,13 @@ keyboard together.
 ### TC-CONF-22 · Arrow keys on a timing cue or a trim edge never move the live screen  `P0`
 **Pre:** another song live on slide 1 (Songs → Show now); "Track Test" with recorded timing (TC-SONG-17)
 **Steps**
-1. "Track Test" → **⏱ Edit timing**; Tab to the cue marked **2** on the picture; press `→`, `←`, `Space`.
+1. "Track Test" → **⏱ Edit timing**; Tab to the cue marked **2** on the picture; press `→`, `←`, `Space`. Then click the **Speed** dropdown, pick
+   75 % with the mouse and press `Space`, `↓`.
 2. Click into slide 1's time box and press `→`; click the window's blank area and press `Space`, `→`. Close (✕).
 3. **Replace…** → **📂 Choose a file…** → **Cut off the beginning or end…**; Tab to the start edge; press `→` twice.
 **Expected**
 - The live song is still on slide 1 after every step (`window.api.live.get().slideIndex` unchanged).
-- 1: the cue moves 0.1 s right and back; 3: the start edge moves to 0:00.2. The arrows belong to the marker / edge
+- 1: the cue moves 0.1 s right and back, and `Space` plays the music from that cue; the Speed dropdown keeps its keys
+  (the live screen doesn't move); 3: the start edge moves to 0:00.2. The arrows belong to the marker / edge
   (they used to also move the live slides from the trim window).
 - Closing in step 2 asks nothing (the cue is back where it was).

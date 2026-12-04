@@ -66,8 +66,9 @@ export function TrimEditor({
     busy.current = true
     try {
       beforePlay()
+      const ticket = clip.ticket()
       const pair = await excerpt(from, to, asSaved ? fitTrim(trim, seconds) : undefined)
-      await clip.play(pair, from)
+      await clip.play(pair, from, ticket)
     } catch (e) {
       onError(e)
     } finally {
@@ -168,8 +169,11 @@ export function useClipPlayer() {
   const src = useRef<AudioBufferSourceNode | null>(null)
   const clock = useRef<{ when: number; from: number; length: number } | null>(null)
   const [playing, setPlaying] = useState(false)
+  /** bumped by every stop: a play asked for before it (its sound still on its way) is dropped */
+  const gen = useRef(0)
 
   const stop = () => {
+    gen.current++
     const n = src.current
     src.current = null
     clock.current = null
@@ -184,11 +188,16 @@ export function useClipPlayer() {
     setPlaying(false)
   }
 
-  const play = async (pair: Pair, from: number) => {
+  /** what to hand play() when the sound is fetched first: a Stop meanwhile cancels it */
+  const ticket = () => gen.current
+  const play = async (pair: Pair, from: number, asked = gen.current) => {
+    if (asked !== gen.current) return
     stop()
+    const mine = gen.current
     if (!pair[0].length) return
     const c = (ctx.current ??= new AudioContext({ sampleRate: 48000 }))
     if (c.state === 'suspended') await c.resume()
+    if (mine !== gen.current) return
     const b = c.createBuffer(2, pair[0].length, 48000)
     b.copyToChannel(pair[0] as Float32Array<ArrayBuffer>, 0)
     b.copyToChannel(pair[1] as Float32Array<ArrayBuffer>, 1)
@@ -222,5 +231,5 @@ export function useClipPlayer() {
     if (c && c.state !== 'closed') void c.close().catch(() => {})
   }
 
-  return { playing, play, stop, now, dispose }
+  return { playing, play, stop, now, dispose, ticket }
 }

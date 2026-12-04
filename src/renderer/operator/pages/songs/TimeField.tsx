@@ -21,6 +21,8 @@ export function TimeField({ label, value, onCommit, onBad }: { label: string; va
       className="input"
       style={{ width: 78, height: 30, textAlign: 'center' }}
       aria-label={label}
+      // while a time is being typed, Esc undoes it (the dialog's Esc waits — see Modal)
+      data-own-escape={text !== formatTime(value) || undefined}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}

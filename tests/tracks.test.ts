@@ -118,13 +118,16 @@ describe('normalizeTrack', () => {
     expect(t).toEqual({ url: 'u', sourceName: 's', vocalsRemoved: true })
     expect(normalizeTrack({ url: 'u', timings: [0, 1], timingsKey: 'k' })?.timings).toEqual([0, 1])
   })
-  it('keeps a key change only when it is a whole number of semitones within ±6', () => {
+  it('keeps a key change; one it does not understand (a newer version’s) stays untouched, a 0 goes', () => {
     expect(normalizeTrack({ url: 'u', semitones: -2 })?.semitones).toBe(-2)
-    for (const bad of [0, 7, 1.5, '2', null]) expect(normalizeTrack({ url: 'u', semitones: bad })).not.toHaveProperty('semitones')
+    for (const gone of [0, null]) expect(normalizeTrack({ url: 'u', semitones: gone })).not.toHaveProperty('semitones')
+    for (const kept of [12, 1.5, '2']) expect(normalizeTrack({ url: 'u', semitones: kept })?.semitones).toBe(kept)
   })
   it('keeps a sensible trim and drops a broken one', () => {
     expect(normalizeTrack({ url: 'u', trim: { start: 12.5, end: 200, fadeOut: true } })?.trim).toEqual({ start: 12.5, end: 200, fadeOut: true })
-    for (const bad of [{ start: 5, end: 2 }, { start: -1, end: 9 }, 'x', null]) expect(normalizeTrack({ url: 'u', trim: bad })).not.toHaveProperty('trim')
+    expect(normalizeTrack({ url: 'u', trim: null })).not.toHaveProperty('trim')
+    // one this version can't read stays as it is (readers use cleanTrim, which ignores it)
+    for (const odd of [{ start: 5, end: 2 }, 'x']) expect(normalizeTrack({ url: 'u', trim: odd })?.trim).toEqual(odd)
   })
   it('has no track without a URL', () => {
     for (const bad of [undefined, null, 'x', [], {}, { url: '' }, { url: 5 }]) expect(normalizeTrack(bad)).toBeUndefined()

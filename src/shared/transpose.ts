@@ -7,7 +7,9 @@
  * alone, as is anything outside brackets.
  *
  * Sharps or flats: from the NEW key, the way musicians write it (F, B♭, E♭, A♭, D♭ and Dm, Gm, Cm, Fm, B♭m use flats;
- * the rest sharps). The key is the Key field's, or else the song's first chord.
+ * the rest sharps). A note outside the key is written by what it is in that key: a borrowed ♭3, ♭6, ♭7 (B♭ in C) or ♭2
+ * with a flat, a ♯4 or a minor key's raised 6th / 7th (C♯ in D minor) with a sharp. So moving up and back down gives
+ * back exactly what was written. The key is the Key field's, or else the song's first chord.
  */
 import type { Song, SongSection } from './types'
 
@@ -94,7 +96,28 @@ export function parseChord(s: string): Chord | null {
   return parseIn(s, 'solfege') ?? parseIn(s, 'letter')
 }
 
-function spell(n: Note, flats: boolean, unicode: boolean): string {
+/** a key: its tonic and whether it is minor */
+export interface KeyRef {
+  pc: number
+  minor: boolean
+}
+/** how to write black-key notes: always flats / always sharps, or as the notes of a key */
+type Spelling = boolean | KeyRef
+
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
+
+/** is this note (a black key) written with a flat in this key? */
+export function flatInKey(pc: number, key: KeyRef): boolean {
+  const majorTonic = key.minor ? mod12(key.pc + 3) : mod12(key.pc)
+  // a note of the key: the key's own sharps or flats
+  if (MAJOR_SCALE.includes(mod12(pc - majorTonic))) return keyUsesFlats(key.pc, key.minor)
+  // outside the key, by its degree: ♭2 ♭3 ♭6 ♭7 in major; ♭2 in minor (its ♮3, ♯4, ♮6, ♮7 are raised: sharps)
+  const d = mod12(pc - key.pc)
+  return key.minor ? d === 1 : [1, 3, 8, 10].includes(d)
+}
+
+function spell(n: Note, spelling: Spelling, unicode: boolean): string {
+  const flats = typeof spelling === 'boolean' ? spelling : flatInKey(n.pc, spelling)
   const name = (n.system === 'letter' ? (flats ? FLAT_NAMES : SHARP_NAMES) : flats ? SOLFEGE_FLAT : SOLFEGE_SHARP)[n.pc]
   // the note's name, then its sharp or flat (never part of a name: no note name ends in "b")
   const acc = name.length > 1 && /[#b]$/.test(name) ? name.slice(-1) : ''
@@ -113,19 +136,19 @@ export function keyUsesFlats(pc: number, minor: boolean): boolean {
   return [5, 10, 3, 8, 1].includes(major)
 }
 
-function transposeParsed(c: Chord, semitones: number, flats: boolean, unicode: boolean): string {
+function transposeParsed(c: Chord, semitones: number, flats: Spelling, unicode: boolean): string {
   const move = (n: Note): Note => ({ ...n, pc: mod12(n.pc + semitones) })
   return spell(move(c.root), flats, unicode) + c.suffix + (c.bass ? '/' + spell(move(c.bass), flats, unicode) : '')
 }
 
 /** one chord moved, or null when `chord` isn't one */
-export function transposeChord(chord: string, semitones: number, flats: boolean, unicode = /[♯♭]/.test(chord)): string | null {
+export function transposeChord(chord: string, semitones: number, flats: Spelling, unicode = /[♯♭]/.test(chord)): string | null {
   const c = parseChord(chord)
   return c ? transposeParsed(c, semitones, flats, unicode) : null
 }
 
 /** every [chord] in a text moved; a bracket may hold several chords ("[G  D]"), and anything else stays as it is */
-export function transposeText(text: string, semitones: number, flats: boolean): string {
+export function transposeText(text: string, semitones: number, flats: Spelling): string {
   if (!mod12(semitones)) return text
   const unicode = /[♯♭]/.test(text)
   return text.replace(/\[([^\]\n]*)\]/g, (whole, inner: string) => {
@@ -137,7 +160,7 @@ export function transposeText(text: string, semitones: number, flats: boolean): 
 }
 
 /** the chord-like words of a Key field ("G", "Am", "Sol", "G / Sol", "A major"), each moved; the rest stays */
-export function transposeKeyField(key: string, semitones: number, flats: boolean): string {
+export function transposeKeyField(key: string, semitones: number, flats: Spelling): string {
   if (!mod12(semitones)) return key
   const unicode = /[♯♭]/.test(key)
   return key.replace(/[^\s/(),]+/g, (w) => transposeChord(w, semitones, flats, unicode) ?? w)
@@ -176,8 +199,8 @@ export function canTranspose(song: Pick<Song, 'key' | 'sections'>): boolean {
 export function transposeSong(song: Pick<Song, 'key' | 'sections'>, semitones: number): { key?: string; sections: SongSection[] } | null {
   const k = songKey(song)
   if (!k) return null
-  const pc = mod12(k.root.pc + semitones)
-  const flats = keyUsesFlats(pc, isMinor(k.suffix))
+  // every note written as a note of the new key (see flatInKey)
+  const flats: KeyRef = { pc: mod12(k.root.pc + semitones), minor: isMinor(k.suffix) }
   const sections = song.sections.map((s) => ({ ...s, en: transposeText(s.en, semitones, flats), es: transposeText(s.es, semitones, flats) }))
   return song.key === undefined ? { sections } : { key: transposeKeyField(song.key, semitones, flats), sections }
 }

@@ -121,12 +121,14 @@ export function normalizeTrack(raw: unknown): SongTrack | undefined {
     delete out.timings
     delete out.timingsKey
   }
+  // a key change / cut this version understands is kept tidy; one it doesn't (a newer version's, e.g. ±12 semitones) is
+  // kept as it is — readers use cleanSemitones / cleanTrim — and only a missing or 0 value goes
   const semitones = cleanSemitones(t.semitones)
   if (semitones) out.semitones = semitones
-  else delete out.semitones
+  else if (t.semitones === undefined || t.semitones === null || t.semitones === 0) delete out.semitones
   const trim = cleanTrim(t.trim)
   if (trim) out.trim = trim
-  else delete out.trim
+  else if (t.trim === undefined || t.trim === null) delete out.trim
   return out as unknown as SongTrack
 }
 

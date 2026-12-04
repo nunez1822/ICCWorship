@@ -121,7 +121,9 @@ export function TimingModal({ song, onClose }: { song: Song; onClose: () => void
       const el = e.target as HTMLElement | null
       if (phaseRef.current !== 'recording') {
         // a time being typed, or a marker's arrows: theirs (they keep them from the slide shortcuts themselves)
-        if (el?.closest?.('input, textarea, select')) return
+        if (el?.closest?.('input, textarea')) return
+        // a dropdown (Speed) clicked with the mouse: the app would hand Space / ↓ to the live screen
+        if (el?.closest?.('select')) return e.stopPropagation()
         if (el?.closest?.('[role="slider"]') && e.key.startsWith('Arrow')) return
         e.stopPropagation() // never to the live shortcuts
         // a focused button still works with Space / Enter; anything else does nothing here

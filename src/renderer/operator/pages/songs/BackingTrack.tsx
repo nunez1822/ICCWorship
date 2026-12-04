@@ -9,9 +9,9 @@ import { Modal, Seg, confirmDel } from '../../../components/ui'
 import { AUDIO_EXT, fileName, releaseAudio, toMediaUrl } from '../../../lib/media'
 import { decodeAudio, MAX_MINUTES, readSource, TrackError, TrackJob, type TrackPhase } from '../../../lib/audioTrack'
 import { slidesTimingKey, songToSlides } from '@shared/slides'
-import { MAX_SEMITONES, NATURAL_SEMITONES } from '@shared/pitchShift'
+import { cleanSemitones, MAX_SEMITONES, NATURAL_SEMITONES } from '@shared/pitchShift'
 import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
-import { fitTrim, formatTime, type Trim } from '@shared/trim'
+import { cleanTrim, fitTrim, formatTime, type Trim } from '@shared/trim'
 import { TimingModal } from './TimingModal'
 import { TrimEditor, useClipPlayer } from './TrimTrack'
 import { YouTubeModal } from '../media/YouTubeModal'
@@ -96,9 +96,12 @@ export function BackingTrackCard({ song }: { song: Song }) {
               {track.sourceName || t('track.title')}
             </span>
             {track.vocalsRemoved && <span className="pill">{t('track.vocalsRemoved')}</span>}
-            {!!track.semitones && <span className="pill">{t('track.key.pill', { n: signed(track.semitones) })}</span>}
-            {track.trim && (
-              <span className="pill" title={t('track.trim.pillHelp', { start: formatTime(track.trim.start), end: formatTime(track.trim.end) })}>
+            {!!cleanSemitones(track.semitones) && <span className="pill">{t('track.key.pill', { n: signed(cleanSemitones(track.semitones)) })}</span>}
+            {cleanTrim(track.trim) && (
+              <span
+                className="pill"
+                title={t('track.trim.pillHelp', { start: formatTime(cleanTrim(track.trim)!.start), end: formatTime(cleanTrim(track.trim)!.end) })}
+              >
                 ✂ {t('track.trim.pill')}
               </span>
             )}
@@ -169,9 +172,11 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const { t } = useTranslation()
   const s = useApp()
   const audioItems = s.media.filter((m) => m.kind === 'audio')
-  /** the same file the song's track was made from: start with the same cut (changing its key shouldn't mean
-   *  finding the cut again) */
-  const earlierTrim = (src: Source | null) => (src && song.track?.trim && src.name === song.track.sourceName ? song.track.trim : undefined)
+  /** the song's track, when `src` is the file it was made from: Replace… then starts where that track is (its cut and
+   *  its key — adjusting one must not undo the other) */
+  const earlier = (src: Source | null) => (src && song.track && src.name === song.track.sourceName ? song.track : undefined)
+  const earlierTrim = (src: Source | null) => cleanTrim(earlier(src)?.trim)
+  const earlierKey = (src: Source | null) => cleanSemitones(earlier(src)?.semitones)
   const [source, setSource] = useState<Source | null>(initialSource ?? null)
   /** the part of the recording to keep (undefined = all of it) */
   const [trim, setTrim] = useState<Trim | undefined>(() => earlierTrim(initialSource ?? null))
@@ -181,7 +186,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const [mode, setMode] = useState<'choose' | 'voice'>('choose')
   const [preset, setPreset] = useState<VoicePreset>('normal')
   /** the key change asked for (0 = the file's own key) */
-  const [semitones, setSemitones] = useState(0)
+  const [semitones, setSemitones] = useState(() => earlierKey(initialSource ?? null))
   /** also move the song's chords and Key field by the same amount */
   const [alsoChords, setAlsoChords] = useState(false)
   const [info, setInfo] = useState<Info | null>(null)
@@ -231,6 +236,8 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     setMode('choose')
     setTrimOpen(false)
     setTrim(earlierTrim(src))
+    setSemitones(earlierKey(src))
+    setAlsoChords(false)
     setSource(src)
   }
 
@@ -336,22 +343,26 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
         s.toast(t('track.songGone'), 'err')
         return onClose()
       }
-      // a new file has other timing: recorded timing doesn't carry over
+      // the same file with the same cut keeps its length and timing (a key change keeps the speed; removing the voice
+      // keeps the time): the recorded timing stays. Another file, or another cut, has other timing.
+      const old = cur.track
+      const sameTiming = !!old?.timings && old.sourceName === source.name && JSON.stringify(cleanTrim(old.trim) ?? null) === JSON.stringify(cut ?? null)
       const track = {
         url,
         sourceName: source.name,
         ...(voice ? { vocalsRemoved: true, preset: voice } : { vocalsRemoved: false }),
         ...(semitones ? { semitones } : {}),
-        ...(cut ? { trim: cut } : {})
+        ...(cut ? { trim: cut } : {}),
+        ...(sameTiming && old ? { timings: old.timings, timingsKey: old.timingsKey } : {})
       }
-      // the chords follow the music when asked (the song as it is now)
+      // the chords follow the music when asked (the song as it is now), by the change from the track it replaces
       const key = songKey(cur)
-      const moved = alsoChords && semitones ? transposeSong(cur, semitones) : null
+      const moved = alsoChords && chordStep ? transposeSong(cur, chordStep) : null
       await s.save('songs', { ...cur, ...moved, track, updatedAt: Date.now() })
       await window.api.tracks.prune(song.id)
       songEdited(song.id)
       s.toast(t('track.saved'))
-      if (moved && key) s.toast(t('songs.transposed', { key: keyName(key, semitones) }))
+      if (moved && key) s.toast(t('songs.transposed', { key: keyName(key, chordStep) }))
       if (voice && removedRatio !== undefined && removedRatio < 0.02) s.toast(t('track.voice.little'), 'info', 12_000)
       if (voice && removedRatio !== undefined && removedRatio > 0.85) s.toast(t('track.voice.almostAll'), 'err', 12_000)
       onClose()
@@ -407,12 +418,15 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     if (!source) throw new TrackError('canceled')
     const l = await load(source)
     stillOpen()
-    if (phase.kind === 'working') setPhase({ kind: 'pick' })
+    // (read again after a failure: "Reading the file…" must give way to the editor again)
+    setPhase((p) => (p.kind === 'working' ? { kind: 'pick' } : p))
     return l.job.excerpt(from, to, cut)
   }
 
   const canRemove = !!info && info.channels > 1 && info.stereo !== 'not-stereo'
   const key = songKey(song)
+  /** how far the chords move: from the key the song's track for this file is in already (its chords followed it) */
+  const chordStep = semitones - earlierKey(source)
   const changeKey = (n: number) => {
     ab.stop()
     setSemitones(Math.max(-MAX_SEMITONES, Math.min(MAX_SEMITONES, n)))
@@ -546,10 +560,10 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
                 ⚠ {t('track.key.far')}
               </div>
             )}
-            {semitones !== 0 && canTranspose(song) && (
+            {chordStep !== 0 && canTranspose(song) && (
               <label className="row small" style={{ gap: 6 }}>
                 <input type="checkbox" checked={alsoChords} onChange={(e) => setAlsoChords(e.target.checked)} />
-                {key ? t('track.key.alsoChords', { from: keyName(key), to: keyName(key, semitones) }) : t('track.key.alsoChordsNoKey')}
+                {key ? t('track.key.alsoChords', { from: keyName(key), to: keyName(key, chordStep) }) : t('track.key.alsoChordsNoKey')}
               </label>
             )}
             <div className="small muted">{t('track.key.help')}</div>

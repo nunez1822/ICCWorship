@@ -229,7 +229,8 @@ export class TrackJob {
     this.waiting?.({ type: 'error', code: 'canceled' })
   }
 
+  /** done with it: the worker stops, and a question still waiting (or queued) ends as "canceled" */
   dispose(): void {
-    this.worker.terminate()
+    this.cancel()
   }
 }

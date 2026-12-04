@@ -195,3 +195,29 @@ describe('hasChords', () => {
     expect(hasChords('no chords')).toBe(false)
   })
 })
+
+describe('notes outside the key', () => {
+  const song = (key: string, en: string) => ({ key, sections: [{ id: 's', type: 'verse' as const, label: 'V', en, es: '' }] })
+  it('up and back down gives back exactly what was written (borrowed ♭7 / ♭3 in C)', () => {
+    const start = song('C', '[C]a [Bb]b [F]c [Eb]d [Ab/C]e')
+    const up = transposeSong(start, 1)!
+    expect(up.sections[0].en).toBe('[Db]a [B]b [Gb]c [E]d [A/Db]e')
+    const back = transposeSong({ ...start, ...up }, -1)!
+    expect(back.key).toBe('C')
+    expect(back.sections[0].en).toBe(start.sections[0].en)
+  })
+  it('writes a borrowed chord by what it is in the new key, in sharp keys too', () => {
+    // G major: ♭VII = F, ♭III = Bb, ♭VI = Eb
+    expect(transposeSong(song('F', '[F]a [Eb]b [Ab]c [Db]d'), 2)!.sections[0].en).toBe('[G]a [F]b [Bb]c [Eb]d')
+  })
+  it("writes a minor key's raised 7th with a sharp (the leading tone)", () => {
+    expect(transposeSong(song('Cm', '[Cm]a [B]b'), 2)!.sections[0].en).toBe('[Dm]a [C#]b')
+    expect(transposeSong(song('Am', '[Am]a [E]b [G#dim]c'), -2)!.sections[0].en).toBe('[Gm]a [D]b [F#dim]c')
+  })
+  it('works the same with Spanish note names', () => {
+    const start = song('Do', '[Do]a [Sib]b [Mib]c')
+    const up = transposeSong(start, 1)!
+    expect(up.sections[0].en).toBe('[Reb]a [Si]b [Mi]c')
+    expect(transposeSong({ ...start, ...up }, -1)!.sections[0].en).toBe(start.sections[0].en)
+  })
+})

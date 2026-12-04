@@ -101,6 +101,12 @@ export function Waveform({
     drag.current = null
   }
   const nudge = (m: WaveMarker, e: KeyboardEvent) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation() // never the next slide
+      onSeek(m.at)
+      return
+    }
     const step = e.shiftKey ? 1 : 0.1
     const by = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -step : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : 0
     if (!by) return

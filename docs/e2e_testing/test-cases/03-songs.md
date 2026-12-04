@@ -314,6 +314,9 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
 - Step 3: written with flats, as A♭ is: Key `Ab`, `[Ab]Amazing [Eb/G]grace`, `[Lab]Sublime [Mib/Sol]gracia`; toast
   "…now in Ab".
 - Step 4: ▲ and ▼ are greyed out; the hint says to add chords like [G] or a key.
+- Chords outside the key keep their spelling both ways: Key `C`, lyrics `[C]a [Bb]b [Eb]c` → ▲ → `[Db]a [B]b [E]c`
+  → ▼ → exactly `[C]a [Bb]b [Eb]c` again (never `A#` / `D#`). In a minor key the raised 7th is a sharp: Key `Cm`,
+  `[B]` → ▲▲ → `[C#]` in D minor.
 
 ### TC-SONG-28 · Change the key of a backing track  `P1`
 **Pre:** the "Track Test" song of TC-SONG-12 with its Key set to `G` and `[G]Amazing [C]grace` in its English lyrics;
@@ -336,7 +339,12 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
   "Chords moved: the song is now in F"; the Key field is `F` and the lyrics `[F]Amazing [Bb]grace`. The card shows a
   "key −2" pill. The song's `track` has `semitones: -2`; decoding the new file gives the same length as the original
   (12 s within 0.05 s). `main.log` has `backing track saved track-test …` and no error.
-- A song without chords or a key has no checkbox. Recorded timing of the old track does not carry over (a new file).
+- A song without chords or a key has no checkbox.
+- **Replace…** with the same file again: the window starts at "2 semitones lower" (the track's key) and the cut it had;
+  **✓ Yes — use it in the new key** without changing the key keeps the chords in F (no checkbox: they already
+  follow), and keeps the recorded timing (TC-SONG-17) when the cut is unchanged — the card still shows "⏱ timing".
+  Moving one more semitone offers "Also move the song's chords and key (F → E)": one step, not three. Another file,
+  or a changed cut, starts at the file's own key and drops the timing (it would not fit).
 
 ### TC-SONG-29 · Change the key and remove the voice together  `P2`
 **Pre:** as TC-SONG-28, a stereo recording with singing (e.g. a downloaded song) queued.
@@ -365,9 +373,13 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
   "Ends at 0:12.0", "The track will be 0:12.0 long (the recording is 0:12.0)".
 - Step 2: the part before the edge is dimmed; the edge has the keyboard focus; → moves it 0.1 s, Shift+→ 1 s.
 - Step 3: the end edge moves to 0:10.0; `abc` gives the toast "Write a time like 1:05.5 (minutes:seconds)." and
-  the field goes back to 0:10.0; `0:04` stops 5 s after the start (a track keeps at least 5 s).
+  the field goes back to 0:10.0; `0:04` stops 5 s after the start (a track keeps at least 5 s). Typing `0:0` and
+  pressing `Esc` puts the field back and leaves the window open.
 - Step 4: it plays from the clicked point with a red playhead moving; **⏹ Stop**, **⇤ Start here** and **End here ⇥**
-  show while it plays; Start here moves the start edge to the playhead. Nothing plays once it is stopped.
+  show while it plays; Start here moves the start edge to the playhead. Nothing plays once it is stopped — also when
+  **⏹ Stop** (or **✓ Yes — use it as is**) is pressed right after the click, before the sound arrived. If a sample
+  failed (an error toast), clicking the picture again reads the file and comes back to the editor (never stuck on
+  "Reading the file…").
 - Step 5: the start plays from the start edge, the end stops at the end edge (with the fade once ticked); the
   picture shows the music fading out before the end edge; **Keep the whole recording** is shown.
 - Step 6: toast "🎵 Backing track ready."; the card shows a "✂ trimmed" pill whose tooltip reads "Made from 0:0x.x
