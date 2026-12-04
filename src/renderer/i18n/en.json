@@ -112,6 +112,7 @@
     "loop": "Loop",
     "seekBar": "Position in the video or track (← → move 5 seconds)",
     "videoVolume": "Volume",
+    "volumeHelp": "Volume for every video, sound and backing track. It stays where you leave it, also for the next item.",
     "videoError": "⚠ The projector can't play this video — the file is missing or damaged. Press Space to move on.",
     "clock": "Clock",
     "item": "Item",
@@ -179,6 +180,8 @@
     "assign": "Assign"
   },
   "item": {
+    "level": "This item's level",
+    "levelHelp": "This item's own level: turn down a loud video or turn up a quiet track. The volume on the Live page applies on top, for everything.",
     "title": "Title",
     "loopSeconds": "Auto-advance every N seconds (0 = manual)",
     "slide": "Slide",

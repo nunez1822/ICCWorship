@@ -37,6 +37,11 @@ All notable changes to ICCWorship are documented here. The format is based on
   more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
 
 ### Fixed
+- **The volume stays where you set it.** The 🔊 slider on the Live page is now one volume for every video, sound
+  and backing track: it no longer jumps back to full when the next item goes live, and it is remembered on this
+  computer. A plan item's own level (in its options) still turns one item up or down on top of it.
+- The video in the Live page's preview now pauses, jumps and loops with the projector; it used to play on by itself
+  after Pause.
 - Chords written with Spanish note names ([Sol], [Do]) now show on the stage display, and a song whose only
   brackets are section markers ([Chorus], [x2]) no longer gets a chords button there.
 - ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows

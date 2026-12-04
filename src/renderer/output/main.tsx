@@ -6,6 +6,7 @@ import { ErrorBoundary, errorSummary } from '../components/ErrorBoundary'
 import { toMediaUrl } from '../lib/media'
 import { applySink, playTestSound } from './sink'
 import { messageText } from '@shared/liveMessage'
+import { playVolume } from '@shared/mediaVolume'
 import './output.css'
 import '../lib/noDropNavigation'
 
@@ -85,7 +86,7 @@ function Output() {
     const v = vs?.track ? (audio.current?.dataset.track === trackKey ? audio.current : null) : video.current
     if (!v || !vs) return
     v.loop = vs.loop
-    v.volume = Math.max(0, Math.min(1, vs.volume))
+    v.volume = playVolume(vs.volume, state?.volume)
     if (vs.seekSeq !== lastSeek.current) {
       lastSeek.current = vs.seekSeq
       if (vs.seekSeq > 0) v.currentTime = vs.seekTo
@@ -97,7 +98,7 @@ function Output() {
     // operator is told every time instead of only the first.
     if (v.error && !state?.videoProgress?.error) window.api.live.videoProgress({ current: 0, duration: 0, error: true })
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the error flag is read as a snapshot; re-running on it would replay play/pause
-  }, [state?.video, state?.seq])
+  }, [state?.video, state?.volume, state?.seq])
 
   /** play through the chosen sound output: switch the device first (not a split second on the wrong speakers),
    *  then play — unless the operator paused or moved on meanwhile */
@@ -155,7 +156,7 @@ function Output() {
           if (vs.seekSeq > 0) el.currentTime = vs.seekTo
         }
         el.loop = vs.loop
-        el.volume = vs.volume
+        el.volume = playVolume(vs.volume, stateRef.current?.volume)
         if (vs.playing) void play(el)
       }
     },

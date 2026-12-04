@@ -3,6 +3,7 @@
  * phone/browser → main (HTTP Range, Host/Origin headers, remote commands, the state we send out).
  * No Node or DOM imports: the renderer bundles this file too, and everything here is unit tested.
  */
+import { cleanVolume } from './mediaVolume'
 import type { BilingualOrder, DisplayLang, Lang, LiveState, PlanSummaryItem, RemoteCommand, Settings, Slide } from './types'
 
 /* ------------------------------ ids that become file names ------------------------------ */
@@ -305,7 +306,8 @@ const SETTING_CHECKS: { [K in keyof Settings]?: (v: unknown) => Settings[K] | un
   copyMediaToLibrary: bool,
   disableHwAccel: bool,
   audioOutputId: str(500),
-  audioOutputLabel: str(300)
+  audioOutputLabel: str(300),
+  mediaVolume: cleanVolume
   // lastUpdateCheck, lastManualBackup: main only
 }
 

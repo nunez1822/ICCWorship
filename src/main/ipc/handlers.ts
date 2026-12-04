@@ -16,6 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import type { LiveState } from '@shared/types'
 import { sanitizeSettingsPatch } from '@shared/security'
+import { cleanVolume } from '@shared/mediaVolume'
 import { decodeText } from '@shared/textDecode'
 import { loggableError } from '@shared/loggableError'
 import { MAX_SOURCE_BYTES } from '@shared/tracks'
@@ -100,6 +101,7 @@ export function createHandlers() {
       if (before.serverPort !== s.serverPort || before.serverEnabled !== s.serverEnabled) await restartServer()
       if (patch.logoPath !== undefined || patch.churchName !== undefined) live.update({ logoPath: s.logoPath, churchName: s.churchName })
       if (patch.audioOutputId !== undefined || patch.audioOutputLabel !== undefined) live.update({ audioOutput: audioOutputOf(s) })
+      if (patch.mediaVolume !== undefined) live.update({ volume: cleanVolume(s.mediaVolume) })
       if (patch.checkForUpdates !== undefined || patch.autoUpdate !== undefined) updateSettingsChanged()
       // a replaced or cleared logo's library copy (if nothing else shows it)
       if (patch.logoPath !== undefined && before.logoPath && before.logoPath !== s.logoPath) deleteCopyIfUnused({ id: '', path: before.logoPath })
@@ -256,7 +258,7 @@ export function createHandlers() {
         const s = getSettings()
         setMainLang(s.uiLang)
         buildMenu()
-        live.update({ logoPath: s.logoPath, churchName: s.churchName, audioOutput: audioOutputOf(s) })
+        live.update({ logoPath: s.logoPath, churchName: s.churchName, audioOutput: audioOutputOf(s), volume: cleanVolume(s.mediaVolume) })
         BrowserWindow.getAllWindows().forEach((w) => send(w, 'settings:changed', s))
         if (before.remotePin !== s.remotePin || before.serverPort !== s.serverPort || before.serverEnabled !== s.serverEnabled) await restartServer()
         // reply first, then reload: reloading before the answer arrives destroys the page that is waiting for it

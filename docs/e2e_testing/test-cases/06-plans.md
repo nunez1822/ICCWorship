@@ -96,7 +96,8 @@
 **Expected**
 - Step 1: the plan row shows 🎵🎧 (tooltip "Plays the backing track"), also in the Live page's plan list and the run
   sheet PDF ("🎧 backing track").
-- Step 2: the options show **Play the backing track** (ticked), **Go to next item when finished** and a volume.
+- Step 2: the options show **Play the backing track** (ticked), **Go to next item when finished** and a level (🔊, tooltip "This item's own level…": it is multiplied by
+  the Live page's volume).
 - Step 3: the 🎧 is gone and the song goes live with lyrics only (`video` undefined).
 
 ### TC-PLAN-14 · Adding a track to a song never changes existing plans  `P0`

@@ -332,6 +332,8 @@ export interface Settings {
    *  reported on this PC; the label finds the device again when the id changes (ids are per page and profile). */
   audioOutputId?: string
   audioOutputLabel?: string
+  /** the operator's volume for every video, sound and backing track, 0…1 (unset = full); see @shared/mediaVolume */
+  mediaVolume?: number
 }
 
 /* ---------------- Live state ---------------- */
@@ -404,6 +406,8 @@ export interface LiveState {
   churchName?: string
   /** the sound output chosen in Settings (pushed by main, like the logo) — the projector plays through it */
   audioOutput?: { id?: string; label?: string }
+  /** the operator's volume (settings.mediaVolume), applied on top of the live item's own level */
+  volume?: number
   seq: number
 }
 

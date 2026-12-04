@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { LiveState } from '@shared/types'
 import { isLive, onScreen, OnScreenClock } from '@shared/updatePolicy'
+import { cleanVolume } from '@shared/mediaVolume'
 import { getSettings, getTheme } from './db'
 
 /**
@@ -55,6 +56,7 @@ class LiveStore extends EventEmitter {
     this.state.bilingualOrder = s.bilingualOrder
     this.state.logoPath = s.logoPath
     this.state.churchName = s.churchName
+    this.state.volume = cleanVolume(s.mediaVolume)
     if (s.audioOutputId || s.audioOutputLabel) this.state.audioOutput = { id: s.audioOutputId || undefined, label: s.audioOutputLabel || undefined }
   }
 

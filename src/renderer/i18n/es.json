@@ -112,6 +112,7 @@
     "loop": "Repetir",
     "seekBar": "Posición en el video o la pista (← → mueven 5 segundos)",
     "videoVolume": "Volumen",
+    "volumeHelp": "Volumen de todos los videos, sonidos y pistas. Se queda donde lo deje, también para el siguiente elemento.",
     "videoError": "⚠ El proyector no puede reproducir este video: el archivo falta o está dañado. Presione Espacio para continuar.",
     "clock": "Hora",
     "item": "Elemento",
@@ -179,6 +180,8 @@
     "assign": "Asignar"
   },
   "item": {
+    "level": "Nivel de este elemento",
+    "levelHelp": "El nivel propio de este elemento: baje un video fuerte o suba una pista suave. El volumen de la página En vivo se aplica encima, para todo.",
     "title": "Título",
     "loopSeconds": "Avanzar solo cada N segundos (0 = manual)",
     "slide": "Diapositiva",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PlanItem, Slide, Theme, Background } from '@shared/types'
 import { formatClock, upcomingSlideIndex } from '@shared/slides'
@@ -11,6 +11,7 @@ import { toMediaUrl } from '../../lib/media'
 import { itemSourceMissing, playsTrack } from '../../lib/planRefs'
 import { ReadyCheck } from '../ReadyCheck'
 import { messageText } from '@shared/liveMessage'
+import { cleanVolume, previewSeek } from '@shared/mediaVolume'
 
 /** Replace every `{n}` placeholder in a message template. */
 function fillTemplate(text: string, n: string): string {
@@ -282,10 +283,36 @@ function SlidesColumn({ item }: { item?: PlanItem }) {
   )
 }
 
+/**
+ * The live preview's copy of a video (muted) follows the projector: paused when it is paused, at the same place after
+ * a seek, looping when it loops. Without this it played on by itself after Pause.
+ */
+function followProjector(el: HTMLVideoElement | null) {
+  const { live: l, progress: p } = useApp.getState()
+  const v = l?.video
+  if (!el || !v || v.track) return
+  el.loop = v.loop
+  const at = p && !p.error && (!p.src || p.src === v.src) ? p.current : undefined
+  const to = el.readyState >= 1 ? previewSeek(el.currentTime, at, v.playing) : undefined
+  if (to !== undefined) el.currentTime = to
+  if (v.playing && el.paused && !el.ended) void el.play().catch(() => {})
+  if (!v.playing && !el.paused) el.pause()
+}
+
 function Monitors() {
   const { t } = useTranslation()
   const l = useApp((s) => s.live)
+  const progress = useApp((s) => s.progress)
   const settings = useApp((s) => s.settings)
+  const preview = useRef<HTMLVideoElement | null>(null)
+  // stable: a new callback each render would detach and re-attach the <video>
+  const attachPreview = useCallback((el: HTMLVideoElement | null) => {
+    preview.current = el
+    if (!el) return
+    followProjector(el)
+    el.addEventListener('loadedmetadata', () => followProjector(el), { once: true })
+  }, [])
+  useEffect(() => followProjector(preview.current), [l?.video, progress])
   if (!l?.theme) return null
   const cur = l.slideIndex >= 0 ? l.slides[l.slideIndex] : null
   // during a backing track's outro the next Space moves to the next item (see live.next)
@@ -314,6 +341,7 @@ function Monitors() {
             message={msg}
             logoUrl={l.logoPath ? toMediaUrl(l.logoPath) : undefined}
             churchName={settings.churchName}
+            videoRef={attachPreview}
           />
         </div>
       </div>
@@ -339,6 +367,39 @@ function Monitors() {
           )}
         </div>
       </div>
+    </>
+  )
+}
+
+/** The operator's volume: one for every video, sound and backing track, kept where it is left (a setting). */
+function VolumeSlider() {
+  const { t } = useTranslation()
+  const saved = useApp((s) => s.settings.mediaVolume)
+  const setSettings = useApp((s) => s.setSettings)
+  // while it moves, the slider shows where the hand is (the saved value arrives a moment later)
+  const [moving, setMoving] = useState<number | null>(null)
+  const done = () => setMoving(null)
+  return (
+    <>
+      <span className="small muted">🔊</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={moving ?? cleanVolume(saved) ?? 1}
+        aria-label={t('live.videoVolume')}
+        title={t('live.volumeHelp')}
+        onChange={(e) => {
+          const mediaVolume = +e.target.value
+          setMoving(mediaVolume)
+          void setSettings({ mediaVolume })
+        }}
+        onPointerUp={done}
+        onKeyUp={done}
+        onBlur={done}
+        style={{ flex: 1 }}
+      />
     </>
   )
 }
@@ -496,21 +557,7 @@ function Controls() {
                 ⏱ {t('timing.follow')}
               </label>
             )}
-            <span className="small muted">🔊</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={l.video.volume}
-              aria-label={t('live.videoVolume')}
-              title={t('live.videoVolume')}
-              onChange={(e) => {
-                const volume = +e.target.value
-                void live.enqueue(() => live.videoSet({ volume }, videoSrc))
-              }}
-              style={{ flex: 1 }}
-            />
+            <VolumeSlider />
           </div>
         </div>
       )}
