@@ -1,17 +1,22 @@
 /**
- * The backing-track worker: holds the decoded song (48 kHz stereo), removes the voice and changes the key if asked,
- * and encodes it to Ogg/Opus — off the operator window's thread, so the operator stays responsive. Cancel = the page
+ * The backing-track worker: holds the decoded song (48 kHz stereo), keeps the part asked for, removes the voice and
+ * changes the key if asked, and encodes it to Ogg/Opus — off the operator window's thread, so the operator stays responsive. Cancel = the page
  * terminates it.
  */
 import type { VoicePreset } from '@shared/types'
 import { analyseStereo, applyOutputGain, energy, N, removeCenter, VOICE_PRESETS } from '@shared/vocalRemoval'
 import { cleanSemitones, shiftPitch } from '@shared/pitchShift'
 import { limitPeaks } from '@shared/limiter'
+import { applyTrimFades, trimSamples, wavePeaks } from '@shared/trim'
 import { encodeOggOpus, opusSupported } from './opusEncode'
 import type { TrackPhase, WorkerIn, WorkerOut } from './audioTrack'
 
 let L: Float32Array | null = null
 let R: Float32Array | null = null
+
+const RATE = 48000
+/** slices in the picture of the recording (the trim window draws it ~520 px wide) */
+const PEAK_BUCKETS = 800
 
 const post = (m: WorkerOut, transfer: Transferable[] = []) => self.postMessage(m, { transfer })
 
@@ -53,15 +58,27 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
       R = m.right
       // the encoder is checked before any long work, so a PC without it says so at once
       if (!(await opusSupported())) return post({ type: 'error', code: 'encoder' })
-      return post({ type: 'loaded', stereo: analyseStereo(L, R) })
+      const peaks = wavePeaks(L, R, PEAK_BUCKETS)
+      return post({ type: 'loaded', stereo: analyseStereo(L, R), peaks, seconds: L.length / RATE }, [peaks.buffer])
     }
     if (!L || !R) return post({ type: 'error', code: 'format' })
+    if (m.type === 'excerpt') {
+      // a stretch of the recording as it is (to find where to cut), or with the trim's fades (to hear the cut)
+      const a = Math.min(L.length, Math.max(0, Math.round(m.from * RATE)))
+      const b = Math.min(L.length, Math.max(a, Math.round(m.to * RATE)))
+      const xl = L.slice(a, b)
+      const xr = R.slice(a, b)
+      if (m.trim) applyTrimFades(xl, xr, a, m.trim, L.length, RATE)
+      return post({ type: 'excerpt', audio: [xl, xr] }, [xl.buffer, xr.buffer])
+    }
     if (m.type === 'preview') {
-      const len = L.length
-      const n = Math.min(len, PREVIEW_SECONDS * 48000)
-      const start = Math.max(0, Math.min(Math.floor(len * 0.35), len - n))
-      const a = Math.max(0, start - N)
-      const b = Math.min(len, start + n + N)
+      // inside the part the track keeps
+      const [ta, tb] = trimSamples(m.trim, L.length, RATE)
+      const len = tb - ta
+      const n = Math.min(len, PREVIEW_SECONDS * RATE)
+      const start = ta + Math.max(0, Math.min(Math.floor(len * 0.35), len - n))
+      const a = Math.max(ta, start - N)
+      const b = Math.min(tb, start + n + N)
       const pl = L.slice(a, b)
       const pr = R.slice(a, b)
       const semitones = cleanSemitones(m.semitones)
@@ -87,9 +104,13 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
         const done = steps.slice(0, steps.indexOf(phase)).reduce((a, s) => a + WEIGHT[s], 0)
         post({ type: 'progress', fraction: (done + f * WEIGHT[phase]) / total, phase })
       }
-      // in place: the song isn't copied (a 10-minute song is ~230 MB as numbers)
-      const removedRatio = change(L, R, voice, semitones, progress)
-      const ogg = await encodeOggOpus(L, R, (f) => progress('encode', f))
+      // in place, on the part kept: the song isn't copied (a 10-minute song is ~230 MB as numbers)
+      const [a, b] = trimSamples(m.trim, L.length, RATE)
+      const l = L.subarray(a, b)
+      const r = R.subarray(a, b)
+      const removedRatio = change(l, r, voice, semitones, progress)
+      if (m.trim) applyTrimFades(l, r, a, m.trim, L.length, RATE)
+      const ogg = await encodeOggOpus(l, r, (f) => progress('encode', f))
       return post({ type: 'done', ogg, removedRatio }, [ogg.buffer])
     }
   } catch (err) {

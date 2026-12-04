@@ -316,7 +316,7 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
 4. Click **▲** until it greys out, then **Back to the recording's key**, then **▼** twice again.
 5. Tick **Also move the song's chords and key (G → F)** → **✓ Yes — use it in the new key**.
 **Expected**
-- Step 1: under the file name, "🎼 Key ▼ The recording's own key ▲" and the note "Higher or lower to suit your
+- Step 1: under the file name, "✂ Start and end" (TC-SONG-30), then "🎼 Key ▼ The recording's own key ▲" and the note "Higher or lower to suit your
   singers…"; the question buttons are unchanged ("✓ Yes — use it as is").
 - Step 2: "2 semitones lower", a **Back to the recording's key** button, the sample button, the (unticked) checkbox
   "Also move the song's chords and key (G → F)", and the first button now reads "✓ Yes — use it in the new key".
@@ -340,3 +340,35 @@ lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[
 - Step 2: the switch reads **Original ⇄ Without voice, new key**; the sample stops when going back.
 - Step 3: progress "Removing the voice… N%", "Changing the key… N%", "Preparing the track… N%"; the card shows "voice
   removed" and "key +1"; the song's `track` has `vocalsRemoved: true`, the preset and `semitones: 1`.
+
+### TC-SONG-30 · Cut a talk or an advertisement off the start and end of a backing track  `P1`
+**Pre:** the "Track Test" song of TC-SONG-12; `queueOpenFiles(['<repo>/tests/fixtures/sample-stereo.mp3'])` (12 s).
+**Steps**
+1. **Replace…** (or **＋ Add backing track…**) → **📂 Choose a file…** → **Cut off the beginning or end…**.
+2. Drag the left edge of the picture to about a fifth of the way, then press → and Shift+→ on it.
+3. Type `0:10` in **Ends at** + Enter; then `abc` + Enter; then `0:04` + Enter; then `0:10` + Enter again.
+4. Click the middle of the picture; while it plays, click **⇤ Start here**, then **⏹ Stop**.
+5. **▶ Hear the start**, **▶ Hear the end**, then tick **Fade out at the end (3 seconds)**.
+6. **✓ Yes — use it as is**.
+7. **Replace…** → **📂 Choose a file…** with the same file queued again; **Change…**.
+**Expected**
+- Step 1: under "✂ Start and end", a picture of the recording with a white edge at each end; "Starts at 0:00.0",
+  "Ends at 0:12.0", "The track will be 0:12.0 long (the recording is 0:12.0)".
+- Step 2: the part before the edge is dimmed; the edge has the keyboard focus; → moves it 0.1 s, Shift+→ 1 s.
+- Step 3: the end edge moves to 0:10.0; `abc` gives the toast "Write a time like 1:05.5 (minutes:seconds)." and
+  the field goes back to 0:10.0; `0:04` stops 5 s after the start (a track keeps at least 5 s).
+- Step 4: it plays from the clicked point with a red playhead moving; **⏹ Stop**, **⇤ Start here** and **End here ⇥**
+  show while it plays; Start here moves the start edge to the playhead. Nothing plays once it is stopped.
+- Step 5: the start plays from the start edge, the end stops at the end edge (with the fade once ticked); the
+  picture shows the music fading out before the end edge; **Keep the whole recording** is shown.
+- Step 6: toast "🎵 Backing track ready."; the card shows a "✂ trimmed" pill whose tooltip reads "Made from 0:0x.x
+  to 0:10.0 of the file"; the song's `track.trim` is `{ start, end: 10, fadeOut: true }`; decoding the new file gives
+  `end − start` seconds (within 0.05 s), its last 0.1 s is almost silent, and it lines up with the original at
+  `start` (no drift). `main.log` has `backing track saved …` and no error.
+- Step 7: before decoding anything, the window says "Starts at 0:0x.x, ends at 0:10.0 and fades out" with
+  **Change…** and **Keep the whole recording**; Change… opens the editor at the same edges with the fade ticked. A
+  different file starts uncut.
+- A key change (TC-SONG-28) and "Remove the voice" (TC-SONG-15) on a cut recording work on the part kept: their
+  20-second sample comes from inside it, and the card shows both pills.
+- In Spanish (Español): "✂ Inicio y final", **Recortar el inicio o el final…**; each label stays next to its time
+  field and button when the row wraps.

@@ -20,6 +20,10 @@ All notable changes to ICCWorship are documented here. The format is based on
   semitones higher or lower for your singers, at the same speed (recorded timing still fits). Listen to a sample
   first; the song's chords and key can move with it. Done on this computer, no internet; it works together with
   "Remove the voice".
+- **Cut a talk or an advertisement off a backing track.** In the backing track window, **Cut off the beginning or
+  end…** shows a picture of the recording: click it to listen from any point, then press Start here / End here
+  while it plays, drag the edges, or type the times. The music can fade out at the new end. Replacing the track
+  with the same file starts with the same cut, so changing its key later doesn't mean finding the cut again.
 
 ### Changed
 - **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording

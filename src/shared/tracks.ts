@@ -7,6 +7,7 @@
  */
 import type { PlanItem, Song, SongTrack } from './types'
 import { cleanSemitones } from './pitchShift'
+import { cleanTrim } from './trim'
 import { isSafeId } from './security'
 
 /** `<songId>-<ms>.ogg` — group 1 is the song id (greedy: ids may contain "-"), group 2 the time it was written */
@@ -123,6 +124,9 @@ export function normalizeTrack(raw: unknown): SongTrack | undefined {
   const semitones = cleanSemitones(t.semitones)
   if (semitones) out.semitones = semitones
   else delete out.semitones
+  const trim = cleanTrim(t.trim)
+  if (trim) out.trim = trim
+  else delete out.trim
   return out as unknown as SongTrack
 }
 

@@ -122,6 +122,10 @@ describe('normalizeTrack', () => {
     expect(normalizeTrack({ url: 'u', semitones: -2 })?.semitones).toBe(-2)
     for (const bad of [0, 7, 1.5, '2', null]) expect(normalizeTrack({ url: 'u', semitones: bad })).not.toHaveProperty('semitones')
   })
+  it('keeps a sensible trim and drops a broken one', () => {
+    expect(normalizeTrack({ url: 'u', trim: { start: 12.5, end: 200, fadeOut: true } })?.trim).toEqual({ start: 12.5, end: 200, fadeOut: true })
+    for (const bad of [{ start: 5, end: 2 }, { start: -1, end: 9 }, 'x', null]) expect(normalizeTrack({ url: 'u', trim: bad })).not.toHaveProperty('trim')
+  })
   it('has no track without a URL', () => {
     for (const bad of [undefined, null, 'x', [], {}, { url: '' }, { url: 5 }]) expect(normalizeTrack(bad)).toBeUndefined()
   })

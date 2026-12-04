@@ -11,7 +11,9 @@ import { decodeAudio, MAX_MINUTES, readSource, TrackError, TrackJob, type TrackP
 import { slidesTimingKey, songToSlides } from '@shared/slides'
 import { MAX_SEMITONES, NATURAL_SEMITONES } from '@shared/pitchShift'
 import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
+import { fitTrim, formatTime, type Trim } from '@shared/trim'
 import { TimingModal } from './TimingModal'
+import { TrimEditor, useClipPlayer } from './TrimTrack'
 import { YouTubeModal } from '../media/YouTubeModal'
 
 /**
@@ -95,6 +97,11 @@ export function BackingTrackCard({ song }: { song: Song }) {
             </span>
             {track.vocalsRemoved && <span className="pill">{t('track.vocalsRemoved')}</span>}
             {!!track.semitones && <span className="pill">{t('track.key.pill', { n: signed(track.semitones) })}</span>}
+            {track.trim && (
+              <span className="pill" title={t('track.trim.pillHelp', { start: formatTime(track.trim.start), end: formatTime(track.trim.end) })}>
+                ✂ {t('track.trim.pill')}
+              </span>
+            )}
             <TimingBadge song={song} />
             <button className="btn sm" onClick={() => refuseWhileReadOnly() || setTiming('record')} title={t('timing.recordHelp')}>
               ⏱ {t('timing.record')}
@@ -157,7 +164,8 @@ type Phase = { kind: 'pick' } | { kind: 'working'; label: string; fraction?: num
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`)
 type Source = { path: string; name: string } | { url: string; name: string }
 /** the loaded song in the worker, for one source (kept while the operator tries presets and listens) */
-type Loaded = { key: string; job: TrackJob; channels: number; stereo: StereoCheck }
+type Loaded = { key: string; job: TrackJob; channels: number; stereo: StereoCheck; peaks: Float32Array; seconds: number }
+type Info = Pick<Loaded, 'channels' | 'stereo' | 'peaks' | 'seconds'>
 
 const PRESETS: VoicePreset[] = ['less', 'normal', 'more', 'max']
 const keyOf = (s: Source) => ('path' in s ? `p:${s.path}` : `u:${s.url}`)
@@ -166,7 +174,13 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const { t } = useTranslation()
   const s = useApp()
   const audioItems = s.media.filter((m) => m.kind === 'audio')
+  /** the same file the song's track was made from: start with the same cut (changing its key shouldn't mean
+   *  finding the cut again) */
+  const earlierTrim = (src: Source | null) => (src && song.track?.trim && src.name === song.track.sourceName ? song.track.trim : undefined)
   const [source, setSource] = useState<Source | null>(initialSource ?? null)
+  /** the part of the recording to keep (undefined = all of it) */
+  const [trim, setTrim] = useState<Trim | undefined>(() => earlierTrim(initialSource ?? null))
+  const [trimOpen, setTrimOpen] = useState(false)
   const [youtube, setYoutube] = useState(false)
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' })
   const [mode, setMode] = useState<'choose' | 'voice'>('choose')
@@ -175,7 +189,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const [semitones, setSemitones] = useState(0)
   /** also move the song's chords and Key field by the same amount */
   const [alsoChords, setAlsoChords] = useState(false)
-  const [info, setInfo] = useState<{ channels: number; stereo: StereoCheck } | null>(null)
+  const [info, setInfo] = useState<Info | null>(null)
   const loaded = useRef<Loaded | null>(null)
   /** the worker still being loaded (not in `loaded` yet), so Cancel can stop it too */
   const pending = useRef<TrackJob | null>(null)
@@ -183,6 +197,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const closed = useRef(false)
   const somethingLive = !!s.live && (s.live.slideIndex >= 0 || !!s.live.video?.playing)
   const ab = useAbPreview()
+  const clip = useClipPlayer()
 
   /** stop everything this window started (worker, preview) */
   const shutDown = () => {
@@ -192,6 +207,7 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     loaded.current?.job.cancel()
     loaded.current = null
     ab.dispose()
+    clip.dispose()
   }
   /** after each await: give up if the window was closed meanwhile */
   const stillOpen = () => {
@@ -213,10 +229,13 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
 
   const pick = (src: Source | null) => {
     ab.stop()
+    clip.stop()
     loaded.current?.job.dispose()
     loaded.current = null
     setInfo(null)
     setMode('choose')
+    setTrimOpen(false)
+    setTrim(earlierTrim(src))
     setSource(src)
   }
 
@@ -279,11 +298,11 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
       stillOpen()
       const decoded = await decodeAudio(bytes)
       stillOpen()
-      const stereo = await job.load(decoded)
+      const { stereo, peaks, seconds } = await job.load(decoded)
       stillOpen()
-      const l: Loaded = { key: keyOf(src), job, channels: decoded.channels, stereo }
+      const l: Loaded = { key: keyOf(src), job, channels: decoded.channels, stereo, peaks, seconds }
       loaded.current = l
-      setInfo({ channels: l.channels, stereo })
+      setInfo({ channels: l.channels, stereo, peaks, seconds })
       return l
     } catch (e) {
       job.dispose()
@@ -293,16 +312,19 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
     }
   }
 
-  /** encode (removing the voice first if asked) → store → attach to the song; the old file goes once unused */
+  /** encode (the part kept; removing the voice and changing the key if asked) → store → attach to the song; the old
+   *  file goes once unused */
   const save = async (voice?: VoicePreset) => {
     if (!source) return
     ab.stop()
+    clip.stop()
     try {
       const l = await load(source)
+      const cut = fitTrim(trim, l.seconds)
       const label = (f: number, ph?: TrackPhase) =>
         t(ph === 'voice' ? 'track.voice.removing' : ph === 'key' ? 'track.key.changing' : 'track.encoding', { pct: Math.round(f * 100) })
       setPhase({ kind: 'working', label: label(0, voice ? 'voice' : semitones ? 'key' : 'encode'), fraction: 0 })
-      const { ogg, removedRatio } = await l.job.encode((f, ph) => setPhase({ kind: 'working', label: label(f, ph), fraction: f }), voice, semitones)
+      const { ogg, removedRatio } = await l.job.encode((f, ph) => setPhase({ kind: 'working', label: label(f, ph), fraction: f }), voice, semitones, cut)
       // the audio in the worker is changed now: a second save reads the file again
       l.job.dispose()
       if (loaded.current === l) loaded.current = null
@@ -324,7 +346,8 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
         url,
         sourceName: source.name,
         ...(voice ? { vocalsRemoved: true, preset: voice } : { vocalsRemoved: false }),
-        ...(semitones ? { semitones } : {})
+        ...(semitones ? { semitones } : {}),
+        ...(cut ? { trim: cut } : {})
       }
       // the chords follow the music when asked (the song as it is now)
       const key = songKey(cur)
@@ -359,16 +382,38 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
   const listen = async (withVoice: boolean) => {
     if (ab.playing) return ab.stop()
     if (!source) return
+    clip.stop()
     try {
       const l = await load(source)
       setPhase({ kind: 'working', label: t('track.voice.preparing') })
-      const p = await l.job.preview(withVoice ? preset : undefined, semitones)
+      const p = await l.job.preview(withVoice ? preset : undefined, semitones, fitTrim(trim, l.seconds))
       stillOpen()
       setPhase({ kind: 'pick' })
       await ab.play(p.original, p.processed)
     } catch (e) {
       fail(e)
     }
+  }
+
+  /** "Cut off the beginning or end…": the picture needs the decoded file */
+  const openTrim = async () => {
+    if (!source) return
+    try {
+      await load(source)
+      stillOpen()
+      setPhase({ kind: 'pick' })
+      setTrimOpen(true)
+    } catch (e) {
+      fail(e)
+    }
+  }
+  /** a stretch of the loaded recording, for the trim editor (read again if a failure let it go) */
+  const excerpt = async (from: number, to: number, cut?: Trim) => {
+    if (!source) throw new TrackError('canceled')
+    const l = await load(source)
+    stillOpen()
+    if (phase.kind === 'working') setPhase({ kind: 'pick' })
+    return l.job.excerpt(from, to, cut)
   }
 
   const canRemove = !!info && info.channels > 1 && info.stereo !== 'not-stereo'
@@ -427,6 +472,40 @@ function AddTrackModal({ song, onClose, initialSource }: { song: Song; onClose: 
           {source && <div className="small">🎧 {source.name}</div>}
           {fromYouTube && mode === 'choose' && <div className="small muted">ℹ {t('track.youtubeVoice', { button: t('track.removeVoice') })}</div>}
         </div>
+
+        {source && !working && (
+          <div className="col" style={{ gap: 6 }}>
+            <b>✂ {t('track.trim.title')}</b>
+            {trimOpen && info ? (
+              <TrimEditor
+                seconds={info.seconds}
+                peaks={info.peaks}
+                trim={trim}
+                onChange={setTrim}
+                clip={clip}
+                excerpt={excerpt}
+                onError={fail}
+                beforePlay={ab.stop}
+              />
+            ) : (
+              <div className="row wrap" style={{ alignItems: 'center' }}>
+                {trim && (
+                  <span className="small">
+                    {t(trim.fadeOut ? 'track.trim.summaryFade' : 'track.trim.summary', { start: formatTime(trim.start), end: formatTime(trim.end) })}
+                  </span>
+                )}
+                <button className="btn sm" onClick={() => void openTrim()}>
+                  {t(trim ? 'track.trim.change' : 'track.trim.open')}
+                </button>
+                {trim && (
+                  <button className="btn sm ghost" onClick={() => setTrim(undefined)}>
+                    {t('track.trim.whole')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {source && !working && (
           <div className="col" style={{ gap: 6 }}>
