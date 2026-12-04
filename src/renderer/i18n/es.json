@@ -127,7 +127,9 @@
     "send": "Enviar",
     "noOutput": "⚠ Sin sonido ni imagen: la ventana del proyector está apagada. El sonido y los videos salen por la ventana del proyector.",
     "openOutput": "Abrir proyector",
-    "outputClosedSound": "⚠ Se cerró la ventana del proyector: el sonido se detuvo. Encienda el proyector para volver a reproducirlo."
+    "outputClosedSound": "⚠ Se cerró la ventana del proyector: el sonido se detuvo. Encienda el proyector para volver a reproducirlo.",
+    "volumeLow": "🔇 El volumen está (casi) al mínimo: en el salón no se oirá.",
+    "volumeUp": "Subirlo"
   },
   "stageQuick": {
     "wrap": "Favor de terminar",
@@ -853,7 +855,7 @@
     },
     "showWithTrack": "Mostrar con pista",
     "playInPlan": "Reproducir la pista de acompañamiento",
-    "volume": "Volumen de la pista",
+    "volume": "Nivel de la pista",
     "pill": "Reproduce la pista de acompañamiento",
     "modalTitle": "Agregar pista de acompañamiento",
     "source": "Archivo de audio",
@@ -1009,7 +1011,9 @@
     "actSettings": "Ajustes",
     "actPlan": "Abrir plan",
     "actBackup": "Hacer copia ahora",
-    "actFailed": "No funcionó. Inténtelo de nuevo o abra Ajustes → Pantallas."
+    "actFailed": "No funcionó. Inténtelo de nuevo o abra Ajustes → Pantallas.",
+    "volumeLow": "El volumen quedó en {{pct}}%: el primer video o pista no se oiría.",
+    "actVolumeUp": "Subirlo al 100%"
   },
   "youtube": {
     "button": "Desde YouTube",

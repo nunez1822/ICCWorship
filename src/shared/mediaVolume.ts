@@ -11,6 +11,12 @@ export function cleanVolume(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 100) / 100 : undefined
 }
 
+/** the operator's volume is so low the room would hear nothing (10 % or less) */
+export function isQuiet(volume: unknown): boolean {
+  const v = cleanVolume(volume)
+  return v !== undefined && v <= 0.1
+}
+
 /** what the projector's <video> / <audio> plays at: the item's own level times the operator's volume */
 export function playVolume(itemLevel: number | undefined, volume: number | undefined): number {
   const a = typeof itemLevel === 'number' && Number.isFinite(itemLevel) ? Math.min(1, Math.max(0, itemLevel)) : 1

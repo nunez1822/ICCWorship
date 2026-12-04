@@ -73,6 +73,10 @@ export function ReadyCheck({ onClose }: { onClose: () => void }) {
         if (runId.current === at) void run()
       }, 800)
     }
+    if (a === 'volumeUp') {
+      await s.setSettings({ mediaVolume: 1 })
+      return void run()
+    }
     if (a === 'backupNow') {
       // the same messages as Settings → Backup (also when the media library or the tracks had to stay out)
       await backupNow()
@@ -92,7 +96,8 @@ export function ReadyCheck({ onClose }: { onClose: () => void }) {
     phone: t('ready.actSettings'),
     logo: t('ready.actSettings'),
     plans: t('ready.actPlan'),
-    backupNow: t('ready.actBackup')
+    backupNow: t('ready.actBackup'),
+    volumeUp: t('ready.actVolumeUp')
   }
   const overall = checks ? verdict(checks) : undefined
 

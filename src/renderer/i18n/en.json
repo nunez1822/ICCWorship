@@ -127,7 +127,9 @@
     "send": "Send",
     "noOutput": "⚠ No sound or picture: the projector window is off. Sound and video play through the projector window.",
     "openOutput": "Open projector",
-    "outputClosedSound": "⚠ The projector window was closed: the sound stopped. Turn the projector on to play it again."
+    "outputClosedSound": "⚠ The projector window was closed: the sound stopped. Turn the projector on to play it again.",
+    "volumeLow": "🔇 The volume is turned (almost) all the way down: the room won't hear this.",
+    "volumeUp": "Turn it up"
   },
   "stageQuick": {
     "wrap": "Please wrap up",
@@ -853,7 +855,7 @@
     },
     "showWithTrack": "Show with track",
     "playInPlan": "Play the backing track",
-    "volume": "Backing track volume",
+    "volume": "Backing track level",
     "pill": "Plays the backing track",
     "modalTitle": "Add a backing track",
     "source": "Audio file",
@@ -1009,7 +1011,9 @@
     "actSettings": "Settings",
     "actPlan": "Open plan",
     "actBackup": "Back up now",
-    "actFailed": "That didn't work. Try again, or open Settings → Screens."
+    "actFailed": "That didn't work. Try again, or open Settings → Screens.",
+    "volumeLow": "The volume was left at {{pct}}%: the first video or backing track would be silent.",
+    "actVolumeUp": "Turn it up to 100%"
   },
   "youtube": {
     "button": "From YouTube",

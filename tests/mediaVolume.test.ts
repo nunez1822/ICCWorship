@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { cleanVolume, playVolume, PREVIEW_DRIFT_SECONDS, previewSeek } from '@shared/mediaVolume'
+import { cleanVolume, isQuiet, playVolume, PREVIEW_DRIFT_SECONDS, previewSeek } from '@shared/mediaVolume'
 import { sanitizeSettingsPatch } from '@shared/security'
 import { MACHINE_SETTINGS } from '@shared/backupCore'
 
@@ -18,6 +18,15 @@ describe('cleanVolume', () => {
     expect(sanitizeSettingsPatch({ mediaVolume: 0.4 })).toEqual({ mediaVolume: 0.4 })
     expect(sanitizeSettingsPatch({ mediaVolume: 'loud' })).toEqual({})
     expect(MACHINE_SETTINGS).toContain('mediaVolume')
+  })
+})
+
+describe('isQuiet', () => {
+  it('is 10 % or less; unset is full', () => {
+    expect(isQuiet(0)).toBe(true)
+    expect(isQuiet(0.1)).toBe(true)
+    expect(isQuiet(0.15)).toBe(false)
+    expect(isQuiet(undefined)).toBe(false)
   })
 })
 

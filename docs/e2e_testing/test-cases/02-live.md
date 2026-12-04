@@ -357,7 +357,8 @@ second song's item (if its timing is recorded, enter it part-way so it starts wi
 - 1: the video in the Live page's preview stops on the same frame as the projector and stays there (it used to play
   on by itself). In the page: the preview `<video>` (`.monitor-frame.live video`) is paused at the projector's
   `currentTime` (within 0.05 s).
-- 2: both jump to the same place and stay paused.
+- 2: both jump to the same place and stay paused. Open Plans and come back to Live: the preview is still paused on the
+  projector's frame (it never starts by itself).
 - 3: both play on together (within a second of each other); with Loop both start over at the end.
 - The preview stays muted: only the projector's sound is heard.
 
@@ -374,6 +375,8 @@ second song's item (if its timing is recorded, enter it part-way so it starts wi
 - 2: each starts at the same volume and the slider still shows it (it used to jump back to full for every item).
   An item with its own level in the plan (Plans → item options → 🔊, tooltip "This item's own level…") plays at that
   level times the slider (0.5 × 0.3 = 0.15).
-- 3: the slider and the sound are still at 0.3. Restoring a backup from another computer keeps this computer's volume
+- 3: the slider and the sound are still at 0.3.
+- Left at 0: putting a video live shows "🔇 The volume is turned (almost) all the way down…" with **Turn it up**, and
+  "Ready for Sunday?" (with sound in the plan) warns "The volume was left at 0%…" with **Turn it up to 100%**. Restoring a backup from another computer keeps this computer's volume
   (like the sound output).
 - In Spanish the tooltip reads "Volumen de todos los videos, sonidos y pistas…".

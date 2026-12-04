@@ -292,27 +292,36 @@ function followProjector(el: HTMLVideoElement | null) {
   const v = l?.video
   if (!el || !v || v.track) return
   el.loop = v.loop
+  // paused on the projector: paused here, whatever state the element is in (pause() also stops a pending autoplay)
+  if (!v.playing) el.pause()
   const at = p && !p.error && (!p.src || p.src === v.src) ? p.current : undefined
-  const to = el.readyState >= 1 ? previewSeek(el.currentTime, at, v.playing) : undefined
+  // a jump still on its way reports the target as its position: don't start another one on top of it
+  const to = el.readyState >= 1 && !el.seeking ? previewSeek(el.currentTime, at, v.playing) : undefined
   if (to !== undefined) el.currentTime = to
   if (v.playing && el.paused && !el.ended) void el.play().catch(() => {})
-  if (!v.playing && !el.paused) el.pause()
 }
 
 function Monitors() {
   const { t } = useTranslation()
   const l = useApp((s) => s.live)
-  const progress = useApp((s) => s.progress)
   const settings = useApp((s) => s.settings)
   const preview = useRef<HTMLVideoElement | null>(null)
   // stable: a new callback each render would detach and re-attach the <video>
   const attachPreview = useCallback((el: HTMLVideoElement | null) => {
     preview.current = el
     if (!el) return
+    el.autoplay = false // it plays when the projector plays (followProjector), never by itself
     followProjector(el)
     el.addEventListener('loadedmetadata', () => followProjector(el), { once: true })
   }, [])
-  useEffect(() => followProjector(preview.current), [l?.video, progress])
+  // the projector's position and the live video, read as they change (no re-render of the monitors for each report)
+  useEffect(
+    () =>
+      useApp.subscribe((s, prev) => {
+        if (s.progress !== prev.progress || s.live?.video !== prev.live?.video) followProjector(preview.current)
+      }),
+    []
+  )
   if (!l?.theme) return null
   const cur = l.slideIndex >= 0 ? l.slides[l.slideIndex] : null
   // during a backing track's outro the next Space moves to the next item (see live.next)
