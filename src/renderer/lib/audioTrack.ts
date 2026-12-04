@@ -5,9 +5,13 @@
  */
 import type { VoicePreset } from '@shared/types'
 import type { StereoCheck } from '@shared/vocalRemoval'
+import type { Trim } from '@shared/trim'
 import { MAX_MINUTES, MAX_SOURCE_BYTES } from '@shared/tracks'
 import { releaseAudio } from './media'
 import AudioTrackWorker from './audioTrack.worker?worker&inline'
+
+/** what the worker is doing while it makes the track */
+export type TrackPhase = 'voice' | 'key' | 'encode'
 
 export type TrackErrorCode = 'format' | 'memory' | 'too-long' | 'too-large' | 'encoder' | 'failed' | 'canceled' | 'empty'
 
@@ -19,11 +23,13 @@ export class TrackError extends Error {
 
 export type WorkerIn =
   | { type: 'load'; left: Float32Array; right: Float32Array }
-  | { type: 'preview'; preset: VoicePreset }
-  | { type: 'encode'; voice?: VoicePreset }
+  | { type: 'excerpt'; from: number; to: number; trim?: Trim }
+  | { type: 'preview'; preset?: VoicePreset; semitones: number; trim?: Trim }
+  | { type: 'encode'; voice?: VoicePreset; semitones: number; trim?: Trim }
 export type WorkerOut =
-  | { type: 'loaded'; stereo: StereoCheck }
-  | { type: 'progress'; fraction: number; phase?: 'voice' | 'encode' }
+  | { type: 'loaded'; stereo: StereoCheck; peaks: Float32Array; seconds: number }
+  | { type: 'excerpt'; audio: [Float32Array, Float32Array] }
+  | { type: 'progress'; fraction: number; phase?: TrackPhase }
   | { type: 'preview'; original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }
   | { type: 'done'; ogg: Uint8Array; removedRatio?: number }
   | { type: 'error'; code: TrackErrorCode }
@@ -141,8 +147,10 @@ export async function decodeAudio(bytes: Uint8Array): Promise<Decoded> {
 export class TrackJob {
   private worker = new AudioTrackWorker()
   private waiting: ((m: WorkerOut) => void) | null = null
-  private onProgress?: (f: number, phase?: 'voice' | 'encode') => void
+  private onProgress?: (f: number, phase?: TrackPhase) => void
   private canceled = false
+  /** one question at a time: the worker answers in order, and each answer must reach its own question */
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor() {
     this.worker.onmessage = (e: MessageEvent<WorkerOut>) => {
@@ -153,6 +161,13 @@ export class TrackJob {
   }
 
   private ask(m: WorkerIn, transfer: Transferable[] = []): Promise<WorkerOut> {
+    const run = () => this.send(m, transfer)
+    const p = this.queue.then(run, run)
+    this.queue = p.catch(() => {})
+    return p
+  }
+
+  private send(m: WorkerIn, transfer: Transferable[]): Promise<WorkerOut> {
     if (this.canceled) return Promise.reject(new TrackError('canceled'))
     return new Promise((resolve) => {
       this.waiting = (out) => {
@@ -163,25 +178,46 @@ export class TrackJob {
     })
   }
 
-  /** hand the decoded audio to the worker (the arrays move there: don't use them afterwards); says how stereo it is */
-  async load(d: Decoded): Promise<StereoCheck> {
+  /** hand the decoded audio to the worker (the arrays move there: don't use them afterwards); says how stereo it is,
+   *  and gives the picture of the recording for cutting it */
+  async load(d: Decoded): Promise<{ stereo: StereoCheck; peaks: Float32Array; seconds: number }> {
     const r = await this.ask({ type: 'load', left: d.left, right: d.right }, [d.left.buffer, d.right.buffer])
     if (r.type === 'error') throw new TrackError(r.code)
-    return r.type === 'loaded' ? r.stereo : 'ok'
+    if (r.type !== 'loaded') throw new TrackError('failed')
+    return r
   }
 
-  /** 20 s of the song, as it is and without the voice (same loudness), for the A/B preview */
-  async preview(preset: VoicePreset): Promise<{ original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }> {
-    const r = await this.ask({ type: 'preview', preset })
+  /** seconds `from`…`to` of the recording, as it is or with the fades of `trim` */
+  async excerpt(from: number, to: number, trim?: Trim): Promise<[Float32Array, Float32Array]> {
+    const r = await this.ask({ type: 'excerpt', from, to, trim })
+    if (r.type === 'error') throw new TrackError(r.code)
+    if (r.type !== 'excerpt') throw new TrackError('failed')
+    return r.audio
+  }
+
+  /** 20 s of the song, as it is and as it will be (without the voice and / or in another key; same loudness), for
+   *  the A/B preview */
+  async preview(
+    preset: VoicePreset | undefined,
+    semitones: number,
+    trim: Trim | undefined
+  ): Promise<{ original: [Float32Array, Float32Array]; processed: [Float32Array, Float32Array] }> {
+    const r = await this.ask({ type: 'preview', preset, semitones, trim })
     if (r.type === 'error') throw new TrackError(r.code)
     if (r.type !== 'preview') throw new TrackError('failed')
     return r
   }
 
-  /** the finished Ogg file — with the voice removed when `voice` is given (this changes the loaded audio: call it last) */
-  async encode(onProgress: (fraction: number, phase?: 'voice' | 'encode') => void, voice?: VoicePreset): Promise<{ ogg: Uint8Array; removedRatio?: number }> {
+  /** the finished Ogg file — only the part `trim` keeps, with the voice removed when `voice` is given, in another key
+   *  when `semitones` isn't 0 (this changes the loaded audio: call it last) */
+  async encode(
+    onProgress: (fraction: number, phase?: TrackPhase) => void,
+    voice: VoicePreset | undefined,
+    semitones: number,
+    trim: Trim | undefined
+  ): Promise<{ ogg: Uint8Array; removedRatio?: number }> {
     this.onProgress = onProgress
-    const r = await this.ask({ type: 'encode', voice })
+    const r = await this.ask({ type: 'encode', voice, semitones, trim })
     if (r.type === 'error') throw new TrackError(r.code)
     if (r.type !== 'done') throw new TrackError('failed')
     return { ogg: r.ogg, removedRatio: r.removedRatio }
@@ -193,7 +229,8 @@ export class TrackJob {
     this.waiting?.({ type: 'error', code: 'canceled' })
   }
 
+  /** done with it: the worker stops, and a question still waiting (or queued) ends as "canceled" */
   dispose(): void {
-    this.worker.terminate()
+    this.cancel()
   }
 }

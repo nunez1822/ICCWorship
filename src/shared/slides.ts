@@ -1,4 +1,5 @@
 import type { BiText, Lang, LiveState, PassageResult, Slide, Song, SongSection } from './types'
+import { parseChord } from './transpose'
 
 export const uid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -18,8 +19,17 @@ export function stripChords(s: string): string {
     .join('\n')
 }
 
+/** does the text have a real chord ("[G]", "[D/F#]", "[Sol]", "[Rem7]")? A "[Chorus]" or "[x2]" isn't one */
 export function hasChords(s: string): boolean {
-  return /\[[A-G][#b]?[^\]\n]*\]/.test(s)
+  for (const m of s.matchAll(/\[([^\]\n]*)\]/g))
+    if (
+      m[1]
+        .trim()
+        .split(/\s+/)
+        .some((w) => parseChord(w))
+    )
+      return true
+  return false
 }
 
 /** Split text into paragraphs (blank-line separated), each a list of non-empty lines */

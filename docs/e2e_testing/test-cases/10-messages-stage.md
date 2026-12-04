@@ -84,3 +84,13 @@
   "The stage display could not show this slide…" message (the projector shows black and its own message).
   `main.log` has `stage could not draw a slide: Error (slide song)`.
 - Step 2: the stage shows the new song normally — no click on the stage and no restart needed.
+
+### TC-STG-08 · Spanish chord names on the stage display  `P2`
+**Pre:** stage window open (Settings → Screens → 🎤 Open stage display).
+**Steps**
+1. A new song with only Spanish lyrics `[Sol]Sublime [Do]gracia` → **Show now**; in the stage window click 🎸.
+2. A new song with lyrics `[Chorus] sing it again [x2]` (no chords) → **Show now**.
+**Expected**
+- Step 1: the stage shows the 🎸 button, and with it on, `Sol` and `Do` above "Sublime gracia". The projector shows
+  "Sublime gracia" without brackets.
+- Step 2: no 🎸 button on the stage (section markers aren't chords); the projector shows "sing it again".

@@ -13,8 +13,23 @@ All notable changes to ICCWorship are documented here. The format is based on
   downloaded once, the first time, checked against fingerprints in the app, and kept up to date; Settings → About →
   YouTube tools shows or removes them, and uninstalling ICCWorship removes them too. Only download songs you have
   permission to use.
+- **Move a song's chords up or down.** ▲ ▼ next to the song's Key move every chord in the lyrics (English and
+  Spanish) and the key a semitone, written with sharps or flats the way the new key is. Spanish note names
+  ([Sol], [Rem], [La/Do#]) are understood and kept.
+- **Change the key of a backing track.** In the backing track window, ▲ ▼ next to Key move the music up to 6
+  semitones higher or lower for your singers, at the same speed (recorded timing still fits). Listen to a sample
+  first; the song's chords and key can move with it. Done on this computer, no internet; it works together with
+  "Remove the voice".
+- **Cut a talk or an advertisement off a backing track.** In the backing track window, **Cut off the beginning or
+  end…** shows a picture of the recording: click it to listen from any point, then press Start here / End here
+  while it plays, drag the edges, or type the times. The music can fade out at the new end. Replacing the track
+  with the same file starts with the same cut, so changing its key later doesn't mean finding the cut again.
 
 ### Changed
+- **Recording a song's timing is easier.** The window now shows the track as a picture with a numbered marker for
+  each slide, and the lyrics big like a teleprompter while you tap. To fix one slide, press its ⏺ and tap again from
+  there: the slides after it keep their times. Drag a marker or type a time to fine-tune, and **▶ Play it back** to
+  watch the lyrics change by themselves before saving.
 - **"Remove the voice" works on live recordings too.** It used to leave the voice of a live worship recording
   (lots of reverb and a singing congregation around it) almost untouched; it now finds the centered voice under the
   reverb and takes out several times more of it (about half its loudness on such a recording with More; studio
@@ -22,6 +37,8 @@ All notable changes to ICCWorship are documented here. The format is based on
   more still, for recordings where More isn't enough (at the cost of some reverb and centered instruments).
 
 ### Fixed
+- Chords written with Spanish note names ([Sol], [Do]) now show on the stage display, and a song whose only
+  brackets are section markers ([Chorus], [x2]) no longer gets a chords button there.
 - ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows
   down a window that is hidden for a few minutes, and the app took that for a frozen window: it asked "not
   responding?" and the question closed again by itself before you saw it.

@@ -2,6 +2,8 @@
  * ICCWorship shared data model (used by main, preload and renderer)  *
  * ------------------------------------------------------------------ */
 
+import type { Trim } from './trim'
+
 export type Lang = 'en' | 'es'
 /** What language(s) show on the projector */
 export type DisplayLang = 'en' | 'es' | 'both'
@@ -55,6 +57,10 @@ export interface SongTrack {
   /** made with "Remove the voice" (vs. a file that already had no singing) */
   vocalsRemoved: boolean
   preset?: VoicePreset
+  /** made in another key: semitones up (+) or down (−) from the file it was made from */
+  semitones?: number
+  /** made from part of the file (a talk or an advertisement cut off the start / end) */
+  trim?: Trim
   /** recorded timing: timings[i] = the second slide i starts (timings[0] > 0 = an intro without text) */
   timings?: number[]
   /** the slide layout the timing was recorded for (slidesTimingKey) — a different layout stops following */

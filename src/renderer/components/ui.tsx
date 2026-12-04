@@ -21,6 +21,8 @@ export function Modal(p: { title: ReactNode; onClose: () => void; children: Reac
   }, [])
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      // a field with its own Esc (a time being typed: Esc undoes the typing) keeps it; the dialog stays open
+      if (e.key === 'Escape' && (e.target as Element | null)?.closest?.('[data-own-escape]')) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         if (openDialogs.at(-1) === me.current) p.onClose()

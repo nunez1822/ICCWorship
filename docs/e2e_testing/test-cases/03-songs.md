@@ -156,26 +156,35 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 - "⚠ This file is mono (one channel): the voice can't be separated…"; there is no **Save the track** button.
   **← Back** and **Yes — use it as is** still work (a mono instrumental is fine to play).
 
-### TC-SONG-17 · Record the timing, then fine-tune it  `P1`
+### TC-SONG-17 · Record the timing, fix one slide, play it back  `P1`
 **Pre:** TC-SONG-12 ("Track Test", 3 slides, with its track)
 **Steps**
-1. "Track Test" → **⏱ Record timing** → **⏺ Start**. Press `Space` about 1 s, 3 s and 6 s into the music.
-2. **⏹ Stop**. 3. Change the three times to `2`, `5`, `8` (type, or −½ / +½); **▶** next to a time plays from 2 s
-   before it. 4. **✓ Save**.
+1. "Track Test" → **⏱ Record timing** → **⏺ Record**. Press `Space` about 1 s, 3 s and 6 s into the music.
+2. **⏹ Stop** (if the music still plays). On slide 2's row, press the red **⏺** ("Record from slide 2"), press
+   `Space` about 1 s after the music starts, then **⏹ Stop**.
+3. Tab to the cue marked **2** on the picture and press `→`, then `Shift+→`; type `2` in slide 1's time box + Enter,
+   then `5` in slide 2's and `8` in slide 3's.
+4. **▶ Play it back**, watch for 9 s, **⏹ Stop**. 5. **✓ Save**.
 **Expected**
-- While recording: "On screen now: 🎵 Intro (no text)" before the first press, then the slide each press started, and
-  "Next press (n of 3)". `←` / `Backspace` takes the last press back.
-- After Stop: three increasing times (about 1, 3, 6). Save is disabled until every slide has a time.
-- A time that isn't after the one before it (press −½ on slide 2 until it is below slide 1): Save is disabled, that
-  time is red, and the message says "Each slide must start after the one before it…" (not "3 of 3 slides have a
-  time").
-- Step 4: "⏱ Timing saved…"; the card shows **⏱ timing** and **Edit timing**;
-  `track.timings` = `[2, 5, 8]` and `track.timingsKey` is set.
-- **Edit timing** opens the list directly (no recording); **Remove the timing** removes it.
+- Step 1: the window is titled "⏱ Record timing — Track Test", with one help line, a picture of the track and the 3
+  slides listed with "—" for their times. While recording: a big "On screen now" box with "🎵 Intro (no text)"
+  before the first press, then the first two lines of the slide each press started and "Next tap (n of 3): …"; the
+  list highlights that slide and the picture shows a numbered marker at each press and a red playhead. `←` /
+  `Backspace` takes the last press back. After the 3rd press the recording ends by itself and the music plays on.
+- Step 2: the music starts 3 s before slide 2's time; only slide 2's time changes, slides 1 and 3 keep theirs
+  (Save becomes possible without recording everything again).
+- Step 3: the marker moves 0.1 s, then 1 s (the times box follows); a time can never pass its neighbours (typing
+  `0:30` in slide 1's box stops just before slide 2). Times show as `0:02.0`.
+- Step 4: the list's highlight and the big box change slide by themselves at 2, 5 and 8 s.
+- Step 5: "⏱ Timing saved…"; the card shows **⏱ timing** and one button **⏱ Edit timing** (instead of Record
+  timing); `track.timings` = `[2, 5, 8]` and `track.timingsKey` is set.
+- **Edit timing** opens with the times in place; **Remove the timing** removes it. Closing with ✕ after no change
+  asks nothing; after a change it asks "Close without saving the timing?".
+- With slides changed since (an extra line), the window says the slides changed and starts with no times.
 - Saving, closing (✕) or **Remove the timing** never shows an error toast such as "⚠ This video can't be played…" —
   nothing went wrong (also after ▶ listening to a cue).
-- The −½ / +½ buttons are read out as "Half a second earlier" / "Half a second later" ("Medio segundo antes" /
-  "Medio segundo después" in Spanish) and have the same tooltip.
+- In Spanish: "⏱ Grabar tiempos — …", **⏺ Grabar**, **▶ Reproducir para revisar**, the row ⏺ reads "Grabar desde la
+  diapositiva n".
 
 ### TC-SONG-18 · Cancel while the file is still being read makes no track  `P1`
 **Pre:** TC-SONG-12's setup, "Track Test" without a backing track; a large audio file queued
@@ -289,3 +298,98 @@ stereo audio file to choose (a few minutes, so removing the voice takes a while)
   voice in the reverb and the congregation stay.) Normal takes out less, Less less still.
 - **Maximum** takes out a little more of the voice than More (on such a recording, a bit quieter again); the bass and
   kick drum stay as loud as in the original, while some reverb and centered instruments (snare, keys) get quieter.
+
+### TC-SONG-27 · Move a song's chords and key up or down (▲ ▼)  `P1`
+**Pre:** a new song "E2E Transpose" with Key `G`, English lyrics `[G]Amazing [D/F#]grace [Chorus] [x2]` and Spanish
+lyrics `[Sol]Sublime [Re/Fa#]gracia`; a second new song with plain lyrics (no `[…]` chords) and an empty Key.
+**Steps**
+1. "E2E Transpose" → click **▲** next to Key twice.
+2. Click **▼** twice.
+3. Click **▲** once.
+4. Open the second song and hover ▲.
+**Expected**
+- Step 1: Key `A`; English `[A]Amazing [E/G#]grace [Chorus] [x2]`; Spanish `[La]Sublime [Mi/Sol#]gracia`; toast
+  "Chords moved: the song is now in A". `[Chorus]` and `[x2]` are not touched; the projector still shows no brackets.
+- Step 2: exactly what was typed at the start (Key `G`, `[G]…[D/F#]…`, `[Sol]…[Re/Fa#]…`).
+- Step 3: written with flats, as A♭ is: Key `Ab`, `[Ab]Amazing [Eb/G]grace`, `[Lab]Sublime [Mib/Sol]gracia`; toast
+  "…now in Ab".
+- Step 4: ▲ and ▼ are greyed out; the hint says to add chords like [G] or a key.
+- Chords outside the key keep their spelling both ways: Key `C`, lyrics `[C]a [Bb]b [Eb]c` → ▲ → `[Db]a [B]b [E]c`
+  → ▼ → exactly `[C]a [Bb]b [Eb]c` again (never `A#` / `D#`). In a minor key the raised 7th is a sharp: Key `Cm`,
+  `[B]` → ▲▲ → `[C#]` in D minor.
+
+### TC-SONG-28 · Change the key of a backing track  `P1`
+**Pre:** the "Track Test" song of TC-SONG-12 with its Key set to `G` and `[G]Amazing [C]grace` in its English lyrics;
+`queueOpenFiles(['<repo>/tests/fixtures/sample-stereo.mp3'])`.
+**Steps**
+1. **Replace…** (or **＋ Add backing track…**) → **📂 Choose a file…**.
+2. Click **▼** twice next to **🎼 Key**.
+3. **▶ Listen to a 20-second sample**, switch **Original ⇄ New key**, **⏹ Stop**.
+4. Click **▲** until it greys out, then **Back to the recording's key**, then **▼** twice again.
+5. Tick **Also move the song's chords and key (G → F)** → **✓ Yes — use it in the new key**.
+**Expected**
+- Step 1: under the file name, "✂ Start and end" (TC-SONG-30), then "🎼 Key ▼ The recording's own key ▲" and the note "Higher or lower to suit your
+  singers…"; the question buttons are unchanged ("✓ Yes — use it as is").
+- Step 2: "2 semitones lower", a **Back to the recording's key** button, the sample button, the (unticked) checkbox
+  "Also move the song's chords and key (G → F)", and the first button now reads "✓ Yes — use it in the new key".
+- Step 3: "New key" is clearly lower than "Original" at the same speed (the beat lines up when switching).
+- Step 4: ▲ stops at "6 semitones higher"; from "4 semitones higher" on, an orange note says it may start to sound
+  artificial.
+- Step 5: progress "Changing the key… N%", then "Preparing the track… N%"; toasts "🎵 Backing track ready." and
+  "Chords moved: the song is now in F"; the Key field is `F` and the lyrics `[F]Amazing [Bb]grace`. The card shows a
+  "key −2" pill. The song's `track` has `semitones: -2`; decoding the new file gives the same length as the original
+  (12 s within 0.05 s). `main.log` has `backing track saved track-test …` and no error.
+- A song without chords or a key has no checkbox.
+- **Replace…** with the same file again: the window starts at "2 semitones lower" (the track's key) and the cut it had;
+  **✓ Yes — use it in the new key** without changing the key keeps the chords in F (no checkbox: they already
+  follow), and keeps the recorded timing (TC-SONG-17) when the cut is unchanged — the card still shows "⏱ timing".
+  Moving one more semitone offers "Also move the song's chords and key (F → E)": one step, not three. Another file,
+  or a changed cut, starts at the file's own key and drops the timing (it would not fit).
+
+### TC-SONG-29 · Change the key and remove the voice together  `P2`
+**Pre:** as TC-SONG-28, a stereo recording with singing (e.g. a downloaded song) queued.
+**Steps**
+1. **Replace…** → **📂 Choose a file…** → **▲** once → **No — remove the voice**.
+2. **▶ Listen to a 20-second sample**, switch both ways, **⏹ Stop**, **← Back**, **No — remove the voice** again.
+3. **✓ Save the track**.
+**Expected**
+- Step 1: the Key row ("1 semitone higher") stays above the voice settings; there is no second sample button in it.
+- Step 2: the switch reads **Original ⇄ Without voice, new key**; the sample stops when going back.
+- Step 3: progress "Removing the voice… N%", "Changing the key… N%", "Preparing the track… N%"; the card shows "voice
+  removed" and "key +1"; the song's `track` has `vocalsRemoved: true`, the preset and `semitones: 1`.
+
+### TC-SONG-30 · Cut a talk or an advertisement off the start and end of a backing track  `P1`
+**Pre:** the "Track Test" song of TC-SONG-12; `queueOpenFiles(['<repo>/tests/fixtures/sample-stereo.mp3'])` (12 s).
+**Steps**
+1. **Replace…** (or **＋ Add backing track…**) → **📂 Choose a file…** → **Cut off the beginning or end…**.
+2. Drag the left edge of the picture to about a fifth of the way, then press → and Shift+→ on it.
+3. Type `0:10` in **Ends at** + Enter; then `abc` + Enter; then `0:04` + Enter; then `0:10` + Enter again.
+4. Click the middle of the picture; while it plays, click **⇤ Start here**, then **⏹ Stop**.
+5. **▶ Hear the start**, **▶ Hear the end**, then tick **Fade out at the end (3 seconds)**.
+6. **✓ Yes — use it as is**.
+7. **Replace…** → **📂 Choose a file…** with the same file queued again; **Change…**.
+**Expected**
+- Step 1: under "✂ Start and end", a picture of the recording with a white edge at each end; "Starts at 0:00.0",
+  "Ends at 0:12.0", "The track will be 0:12.0 long (the recording is 0:12.0)".
+- Step 2: the part before the edge is dimmed; the edge has the keyboard focus; → moves it 0.1 s, Shift+→ 1 s.
+- Step 3: the end edge moves to 0:10.0; `abc` gives the toast "Write a time like 1:05.5 (minutes:seconds)." and
+  the field goes back to 0:10.0; `0:04` stops 5 s after the start (a track keeps at least 5 s). Typing `0:0` and
+  pressing `Esc` puts the field back and leaves the window open.
+- Step 4: it plays from the clicked point with a red playhead moving; **⏹ Stop**, **⇤ Start here** and **End here ⇥**
+  show while it plays; Start here moves the start edge to the playhead. Nothing plays once it is stopped — also when
+  **⏹ Stop** (or **✓ Yes — use it as is**) is pressed right after the click, before the sound arrived. If a sample
+  failed (an error toast), clicking the picture again reads the file and comes back to the editor (never stuck on
+  "Reading the file…").
+- Step 5: the start plays from the start edge, the end stops at the end edge (with the fade once ticked); the
+  picture shows the music fading out before the end edge; **Keep the whole recording** is shown.
+- Step 6: toast "🎵 Backing track ready."; the card shows a "✂ trimmed" pill whose tooltip reads "Made from 0:0x.x
+  to 0:10.0 of the file"; the song's `track.trim` is `{ start, end: 10, fadeOut: true }`; decoding the new file gives
+  `end − start` seconds (within 0.05 s), its last 0.1 s is almost silent, and it lines up with the original at
+  `start` (no drift). `main.log` has `backing track saved …` and no error.
+- Step 7: before decoding anything, the window says "Starts at 0:0x.x, ends at 0:10.0 and fades out" with
+  **Change…** and **Keep the whole recording**; Change… opens the editor at the same edges with the fade ticked. A
+  different file starts uncut.
+- A key change (TC-SONG-28) and "Remove the voice" (TC-SONG-15) on a cut recording work on the part kept: their
+  20-second sample comes from inside it, and the card shows both pills.
+- In Spanish (Español): "✂ Inicio y final", **Recortar el inicio o el final…**; each label stays next to its time
+  field and button when the row wraps.
