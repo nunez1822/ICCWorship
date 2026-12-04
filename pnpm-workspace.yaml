@@ -13,6 +13,13 @@ allowBuilds:
 overrides:
   minimatch@^9.0.0: ^11.0.1
   minimatch@^10.0.0: ^11.0.1
+  # tar 7 has high-severity advisories fixed only in 8 (GHSA-rgjp-p5j7-w36x and others). Only the build tools use it:
+  # electron-builder unpacks its 7-Zip download (7zip-win-x64.tar.gz, needed by the nsis / portable targets, so only
+  # `build:win` and the release — not CI's `build:dir`) with `await tar.extract({ file, cwd, strip: 1 })`, unchanged in 8.
+  # node-gyp's header download (`pipeline(res.body, …, tar.extract({…}))`) does NOT work with tar 8: it only runs to
+  # rebuild a native module, and this app has none. Adding one (anything with a binding.gyp) means revisiting this.
+  # Drop the override once electron-builder and node-gyp depend on tar 8 themselves.
+  tar@^7.0.0: ^8.1.2
   vite@*: 'catalog:'
 
 # Vite+ (vp) and the Vite it bundles. Every `vite` in the tree (electron-vite, @vitejs/plugin-react…) resolves to
