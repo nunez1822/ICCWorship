@@ -37,7 +37,7 @@ file names with symbols, unusual Bible references. Helper files are created at t
 2. Show now, step through all slides on ES + EN.
 **Expected**
 - No text is cut off at the projector edges (it wraps / shrinks to fit); nothing overlaps the footer.
-- Verse 2 is split into several slides according to Lines / slide; slide count in the preview matches the live grid.
+- Verse 2 is split into several slides according to Lines on each slide; slide count in the preview matches the live grid.
 
 ### TC-EDGE-05 · Song with no lyrics  `P1`
 **Steps**
@@ -195,7 +195,7 @@ foreach ($s in @(@(16,16,'tiny'), @(1080,4000,'tall'), @(6000,400,'wide'))) { $b
 ### TC-EDGE-21 · A 2-second file works  `P2`
 **Setup:** `ffmpeg -f lavfi -i "sine=frequency=440:duration=2" -ac 2 .e2e-data/tmp/short.wav` (or any 2 s stereo WAV)
 **Steps**
-1. Make it the backing track of "Track Test" (**Use it as is**), then **Show with track**.
+1. Make it the backing track of "Track Test" (**Use it as is**), then **▾** next to Show now → **Show with track**.
 **Expected**
 - The track is made; it plays and ends after ~2 s; the lyrics stay up when it ends.
 
@@ -220,8 +220,8 @@ foreach ($s in @(@(16,16,'tiny'), @(1080,4000,'tall'), @(6000,400,'wide'))) { $b
 ### TC-EDGE-24 · A song changed after its timing was recorded  `P1`
 **Pre:** TC-SONG-17
 **Steps**
-1. "Track Test" → **＋ Chorus** and type one line in it (4 slides now). 2. **🎵 Show with track**.
-3. Remove that chorus (✕); then fix a word in a line (a typo, no line added); Show with track again.
+1. "Track Test" → **＋ Chorus** and type one line in it (4 slides now). 2. **▾** next to Show now → **🎵 Show with track**.
+3. Delete that chorus (🗑, accept the question); then fix a word in a line (a typo, no line added); Show with track again.
 **Expected**
 - Step 1: the card's badge becomes "⚠ timing out of date".
 - Step 2: the lyrics start on slide 1 (no intro), nothing moves by itself, and one message says the timing no longer

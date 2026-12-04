@@ -938,6 +938,70 @@ button.chip {
   opacity: 0.6;
   margin-left: 2px;
 }
+/* section types: one color each, on the section card, the song order and the preview (like ProPresenter's groups) */
+.sec-verse {
+  --sec: #4f8df5;
+}
+.sec-chorus {
+  --sec: #ef5b5b;
+}
+.sec-pre {
+  --sec: #f59e0b;
+}
+.sec-bridge {
+  --sec: #a970f0;
+}
+.sec-tag {
+  --sec: #14b8a6;
+}
+.sec-intro,
+.sec-ending {
+  --sec: #22c55e;
+}
+.sec-other {
+  --sec: #8d99b3;
+}
+.section-card[class*='sec-'] {
+  border-left: 4px solid var(--sec);
+}
+.chip[class*='sec-'] {
+  border-left: 4px solid var(--sec);
+}
+.sec-dot::before,
+.btn.sec-btn::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sec);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.chip .chip-label,
+.chip .chip-x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 4px;
+  height: 100%;
+}
+.chip .chip-x {
+  opacity: 0.6;
+  font-size: 15px;
+}
+.chip .chip-x:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--live);
+}
+.chip .chip-x:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
 .drag-over {
   outline: 2px dashed var(--accent);
   outline-offset: -2px;

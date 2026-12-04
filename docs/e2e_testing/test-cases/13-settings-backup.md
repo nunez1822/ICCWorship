@@ -327,7 +327,7 @@ leaves it in `out/`, so a test run may have one.
 3. Restore `backup-tracks.zip`.
 **Expected**
 - Step 1: the zip has `tracks/<songId>-<digits>.ogg`, stored uncompressed (same size as the file in `.e2e-data/tracks/`).
-- Step 3: the song has its backing track again and it plays (Show with track → `videoProgress.current` advances).
+- Step 3: the song has its backing track again and it plays (▾ next to Show now → Show with track; `videoProgress.current` advances).
 
 ### TC-BAK-16 · Automatic backups leave the tracks out but keep one copy beside them  `P1`
 **Pre:** a song with a backing track
