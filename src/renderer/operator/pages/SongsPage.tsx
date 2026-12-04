@@ -1,27 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SectionType, Song, SongSection } from '@shared/types'
-import { songName, songToSlides, uid } from '@shared/slides'
-import {
-  detectAndParseSongFile,
-  nameCopy,
-  findDuplicateSong,
-  sectionLabel,
-  songFromPlainText,
-  songToOpenLyrics,
-  type SongImportError
-} from '@shared/songImport'
+import type { Song } from '@shared/types'
+import { songName, uid } from '@shared/slides'
+import { detectAndParseSongFile, nameCopy, findDuplicateSong, songFromPlainText, type SongImportError } from '@shared/songImport'
 import { useApp } from '../store'
-import { showAdhoc, activePlan, syncPlanSummary, songEdited } from '../liveControl'
-import { usedInPlansNote } from '../../lib/planRefs'
-import { Field, Modal, confirmDel } from '../../components/ui'
-import { SlideView } from '../../components/SlideView'
+import { songEdited } from '../liveControl'
+import { Field, Modal } from '../../components/ui'
 import { filterSongs } from '../../lib/songSearch'
-import { DEFAULT_ITEM_TRACK } from '@shared/tracks'
-import { canTranspose, keyName, songKey, transposeSong } from '@shared/transpose'
-import { BackingTrackCard } from './songs/BackingTrack'
-
-const TYPES: SectionType[] = ['verse', 'chorus', 'pre', 'bridge', 'tag', 'intro', 'ending', 'other']
+import { openOnLyrics, SongEditor } from './songs/SongEditor'
 
 function blankSong(title: string): Song {
   const t = Date.now()
@@ -61,6 +47,7 @@ export function SongsPage() {
               style={{ flex: 1 }}
               onClick={async () => {
                 const n = blankSong(t('songs.newTitle'))
+                openOnLyrics() // a new song is about its words
                 // Switch the editor to the new song *before* awaiting the disk write.
                 // (s.save updates the list synchronously.) Awaiting first left the old
                 // song's editor on screen for a moment, so a fast typist renamed it.
@@ -103,314 +90,13 @@ export function SongsPage() {
           onClose={() => setImporting(false)}
           onDone={(id) => {
             setImporting(false)
+            openOnLyrics()
             if (id) setSelId(id)
           }}
         />
       )}
     </div>
   )
-}
-
-function SongEditor({ song, onDeleted }: { song: Song; onDeleted: () => void }) {
-  const { t } = useTranslation()
-  const s = useApp()
-  const save = (patch: Partial<Song>) => {
-    void s.save('songs', { ...song, ...patch, updatedAt: Date.now() })
-    songEdited(song.id) // live on screen? refresh it in place
-  }
-  const setSection = (id: string, patch: Partial<SongSection>) => save({ sections: song.sections.map((x) => (x.id === id ? { ...x, ...patch } : x)) })
-  const slides = useMemo(() => songToSlides(song, { ccliLicense: s.settings.ccliLicense }), [song, s.settings.ccliLicense])
-  const theme = s.themes.find((x) => x.id === s.settings.defaultThemeId) || s.themes[0]
-  const order = song.arrangement.length ? song.arrangement : song.sections.map((x) => x.id)
-  const movable = canTranspose(song)
-  /** the chords in the lyrics and the Key field, a semitone up or down (the opposite button goes back exactly) */
-  const transpose = (step: number) => {
-    const key = songKey(song)
-    const moved = transposeSong(song, step)
-    if (!key || !moved) return
-    save(moved)
-    s.toast(t('songs.transposed', { key: keyName(key, step) }))
-  }
-
-  const addToPlan = async () => {
-    const plan = activePlan()
-    if (!plan) return s.toast(t('songs.noActivePlan'), 'err')
-    await s.save('plans', {
-      ...plan,
-      // a song with a backing track plays it in this service (switch it off in the item's options)
-      items: [
-        ...plan.items,
-        { id: uid(), type: 'song', title: songName(song), refId: song.id, durationMin: 5, ...(song.track ? { track: DEFAULT_ITEM_TRACK } : {}) }
-      ],
-      updatedAt: Date.now()
-    })
-    void syncPlanSummary()
-    s.toast(t('songs.addedToPlan', { plan: plan.date ? `${plan.date} · ${plan.title}` : plan.title }))
-  }
-
-  return (
-    <div>
-      <div className="page-head">
-        <div className="grid2" style={{ flex: 1 }}>
-          <Field label={t('songs.titleEn')}>
-            <input className="input big" value={song.title} onChange={(e) => save({ title: e.target.value })} />
-          </Field>
-          <Field label={t('songs.titleEs')}>
-            <input className="input big" value={song.titleEs || ''} onChange={(e) => save({ titleEs: e.target.value })} />
-          </Field>
-        </div>
-      </div>
-      <div className="row wrap" style={{ marginBottom: 16 }}>
-        <button className="btn live" onClick={() => void showAdhoc({ title: songName(song), type: 'song', slides, songId: song.id })}>
-          ● {t('common.showNow')}
-        </button>
-        {song.track && (
-          <button
-            className="btn live"
-            onClick={() => void showAdhoc({ title: songName(song), type: 'song', slides, songId: song.id, track: { src: song.track!.url, volume: 1 } })}
-          >
-            🎵 {t('track.showWithTrack')}
-          </button>
-        )}
-        <button className="btn" onClick={() => void addToPlan()}>
-          ＋ {t('songs.addToPlan')}
-        </button>
-        <button
-          className="btn"
-          onClick={() =>
-            void window.api.files
-              .saveText(`${songName(song) || 'song'}.xml`, songToOpenLyrics(song), [{ name: 'OpenLyrics', extensions: ['xml'] }])
-              .then((f) => f && s.toast(t('common.savedTo', { file: f })))
-          }
-        >
-          ⬆ {t('songs.export')}
-        </button>
-        <span style={{ flex: 1 }} />
-        <button
-          className="btn ghost"
-          onClick={async () => {
-            // its backing track file is deleted with it: say so (it can't be brought back from an automatic backup)
-            const trackNote = song.track ? '\n\n' + t('songs.confirmDeleteTrack') : ''
-            if (!confirmDel(t('songs.confirmDelete', { title: songName(song) }) + trackNote + usedInPlansNote(s.plans, song.id, t))) return
-            await s.remove('songs', song.id)
-            onDeleted()
-          }}
-        >
-          🗑️ {t('common.delete')}
-        </button>
-      </div>
-
-      <div className="grid3" style={{ gridTemplateColumns: '2fr 2fr 1fr 1.5fr 1fr', marginBottom: 18 }}>
-        <Field label={t('songs.author')}>
-          <input className="input" value={song.author || ''} onChange={(e) => save({ author: e.target.value })} />
-        </Field>
-        <Field label={t('songs.copyright')}>
-          <input className="input" value={song.copyright || ''} onChange={(e) => save({ copyright: e.target.value })} />
-        </Field>
-        <Field label="CCLI #">
-          <input className="input" value={song.ccli || ''} onChange={(e) => save({ ccli: e.target.value })} />
-        </Field>
-        <Field label={t('songs.key')}>
-          <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-            <input
-              className="input"
-              style={{ minWidth: 0, flex: 1 }}
-              aria-label={t('songs.key')}
-              value={song.key || ''}
-              onChange={(e) => save({ key: e.target.value })}
-            />
-            {[-1, 1].map((step) => (
-              <button
-                key={step}
-                className="btn sm"
-                disabled={!movable}
-                onClick={() => transpose(step)}
-                title={movable ? t(step < 0 ? 'songs.transposeDown' : 'songs.transposeUp') : t('songs.transposeNone')}
-                aria-label={t(step < 0 ? 'songs.transposeDown' : 'songs.transposeUp')}
-              >
-                {step < 0 ? '▼' : '▲'}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label={t('songs.linesPerSlide')}>
-          <input
-            className="input"
-            type="number"
-            min={1}
-            max={12}
-            value={song.linesPerSlide}
-            onChange={(e) => save({ linesPerSlide: Math.max(1, +e.target.value) })}
-          />
-        </Field>
-      </div>
-      <Field label={t('songs.tags')}>
-        <input
-          className="input"
-          value={song.tags.join(', ')}
-          onChange={(e) =>
-            save({
-              tags: e.target.value
-                .split(',')
-                .map((x) => x.trim())
-                .filter(Boolean)
-            })
-          }
-        />
-      </Field>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 20, marginTop: 20 }}>
-        <div>
-          <div className="row" style={{ marginBottom: 8 }}>
-            <div className="section-title" style={{ flex: 1, margin: 0 }}>
-              {t('songs.sections')}
-            </div>
-            <span className="small muted">💡 {t('songs.chordsHelp')}</span>
-          </div>
-          {song.sections.map((sec, i) => (
-            <div className="section-card" key={sec.id}>
-              <div className="sc-head">
-                <select
-                  className="select"
-                  style={{ height: 28 }}
-                  value={sec.type}
-                  onChange={(e) => setSection(sec.id, { type: e.target.value as SectionType })}
-                >
-                  {TYPES.map((ty) => (
-                    <option key={ty} value={ty}>
-                      {t(`sectionTypes.${ty}`)}
-                    </option>
-                  ))}
-                </select>
-                <input className="input" style={{ height: 28, width: 160 }} value={sec.label} onChange={(e) => setSection(sec.id, { label: e.target.value })} />
-                <span style={{ flex: 1 }} />
-                <button className="btn sm ghost" title={t('songs.addToArrangement')} onClick={() => save({ arrangement: [...order, sec.id] })}>
-                  ↪ {t('songs.repeat')}
-                </button>
-                <button className="btn sm ghost" disabled={i === 0} onClick={() => save({ sections: move(song.sections, i, i - 1) })}>
-                  ↑
-                </button>
-                <button className="btn sm ghost" disabled={i === song.sections.length - 1} onClick={() => save({ sections: move(song.sections, i, i + 1) })}>
-                  ↓
-                </button>
-                <button
-                  className="btn sm ghost"
-                  onClick={() => save({ sections: song.sections.filter((x) => x.id !== sec.id), arrangement: song.arrangement.filter((x) => x !== sec.id) })}
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="sc-body">
-                <div>
-                  <span className="lang-tag">ENGLISH</span>
-                  <textarea
-                    className="textarea"
-                    style={{ width: '100%' }}
-                    rows={Math.max(4, sec.en.split('\n').length + 1)}
-                    value={sec.en}
-                    onChange={(e) => setSection(sec.id, { en: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <span className="lang-tag">ESPAÑOL</span>
-                  <textarea
-                    className="textarea"
-                    style={{ width: '100%' }}
-                    rows={Math.max(4, sec.es.split('\n').length + 1)}
-                    value={sec.es}
-                    onChange={(e) => setSection(sec.id, { es: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
-          <div className="row wrap">
-            {(['verse', 'chorus', 'bridge', 'pre', 'tag'] as SectionType[]).map((ty) => (
-              <button
-                key={ty}
-                className="btn sm"
-                onClick={() => {
-                  const n = song.sections.filter((x) => x.type === ty).length + 1
-                  const sec: SongSection = {
-                    id: uid().slice(0, 8),
-                    type: ty,
-                    label: sectionLabel(ty, ty === 'verse' ? n : n > 1 ? n : undefined),
-                    en: '',
-                    es: ''
-                  }
-                  save({ sections: [...song.sections, sec], arrangement: song.arrangement.length ? [...song.arrangement, sec.id] : [] })
-                }}
-              >
-                ＋ {t(`sectionTypes.${ty}`)}
-              </button>
-            ))}
-          </div>
-
-          <div className="section-title" style={{ margin: '22px 0 8px' }}>
-            {t('songs.arrangement')}
-          </div>
-          <div className="card" style={{ padding: 12 }}>
-            <div className="row wrap" style={{ gap: 6, minHeight: 28 }}>
-              {order.map((id, i) => {
-                const sec = song.sections.find((x) => x.id === id)
-                return (
-                  <button
-                    type="button"
-                    key={i}
-                    className="chip x"
-                    title={t('songs.removeFromArrangement')}
-                    aria-label={`${sec?.label || '?'} — ${t('songs.removeFromArrangement')}`}
-                    onClick={() => save({ arrangement: order.filter((_, j) => j !== i) })}
-                  >
-                    {sec?.label || '?'}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="row wrap small muted" style={{ marginTop: 10, gap: 6 }}>
-              {t('songs.clickToAdd')}
-              {song.sections.map((sec) => (
-                <button type="button" key={sec.id} className="chip" onClick={() => save({ arrangement: [...order, sec.id] })}>
-                  ＋ {sec.label}
-                </button>
-              ))}
-              {song.arrangement.length > 0 && (
-                <button className="btn sm ghost" onClick={() => save({ arrangement: [] })}>
-                  ↺ {t('songs.resetArrangement')}
-                </button>
-              )}
-            </div>
-          </div>
-          <BackingTrackCard song={song} />
-        </div>
-        <div className="col" style={{ position: 'sticky', top: 0, alignSelf: 'start' }}>
-          <div className="section-title">
-            {t('item.preview')} · {slides.length} {t('item.slides', { count: slides.length })}
-          </div>
-          <div className="col" style={{ maxHeight: 'calc(100vh - 220px)', overflow: 'auto', gap: 8 }}>
-            {theme &&
-              slides.map((sl) => (
-                <div key={sl.id}>
-                  <div className="small muted" style={{ marginBottom: 2 }}>
-                    {sl.group}
-                  </div>
-                  <div className="monitor-frame">
-                    <SlideView slide={sl} theme={theme} displayLang={s.live?.displayLang || 'both'} order={s.settings.bilingualOrder} thumb />
-                  </div>
-                </div>
-              ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function move<T>(arr: T[], from: number, to: number): T[] {
-  const c = [...arr]
-  const [m] = c.splice(from, 1)
-  c.splice(to, 0, m)
-  return c
 }
 
 function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (id?: string) => void }) {

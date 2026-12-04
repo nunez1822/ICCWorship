@@ -26,6 +26,11 @@ All notable changes to ICCWorship are documented here. The format is based on
   with the same file starts with the same cut, so changing its key later doesn't mean finding the cut again.
 
 ### Changed
+- **The song editor is easier to follow.** The lyrics come first, with the song's details (author, copyright, CCLI,
+  tags) and its backing track in their own tabs. The song order is a bar at the top: drag a section to move it, ×
+  to take it out. Each kind of section has its own color in the editor, the song order and the preview. "Lines on
+  each slide" sits above the preview, where you see what it does. There is one **● Show now** button (its ▾ has
+  "Show with track"), a note that changes save as you type, and deleting a section with words asks first.
 - **Recording a song's timing is easier.** The window now shows the track as a picture with a numbered marker for
   each slide, and the lyrics big like a teleprompter while you tap. To fix one slide, press its ⏺ and tap again from
   there: the slides after it keep their times. Drag a marker or type a time to fine-tune, and **▶ Play it back** to
@@ -42,6 +47,7 @@ All notable changes to ICCWorship are documented here. The format is based on
   computer. A plan item's own level (in its options) still turns one item up or down on top of it.
 - The video in the Live page's preview now pauses, jumps and loops with the projector; it used to play on by itself
   after Pause.
+- A song's tags can be typed again: the comma between two tags disappeared while typing.
 - Chords written with Spanish note names ([Sol], [Do]) now show on the stage display, and a song whose only
   brackets are section markers ([Chorus], [x2]) no longer gets a chords button there.
 - ICCWorship no longer plays a warning sound every minute or so while you use another program. Windows slows

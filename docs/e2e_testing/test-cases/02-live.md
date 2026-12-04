@@ -122,7 +122,7 @@ to a time of day, which would hide a rebuild). Welcome is live.
 ### TC-LIVE-15 · A song's backing track plays under all its lyric slides  `P0`
 **Pre:** TC-SONG-12; projector on
 **Steps**
-1. Songs → "Track Test" → **🎵 Show with track**. 2. Go to Live; press `Space` twice.
+1. Songs → "Track Test" → **▾** next to Show now → **🎵 Show with track**. 2. Go to Live; press `Space` twice.
 **Expected**
 - The music plays from the projector: `window.api.live.get()` → `video.track === true`, `video.playing === true`, and
   `videoProgress.current` grows between two reads 1 s apart — on every slide (it doesn't stop when the slide changes).
@@ -186,7 +186,7 @@ resumes its music where it was, as in TC-LIVE-16)
 ### TC-LIVE-22 · The lyrics follow the music (recorded timing)  `P1`
 **Pre:** TC-SONG-17 (timings 2 / 5 / 8)
 **Steps**
-1. Songs → "Track Test" → **🎵 Show with track**. Read `window.api.live.get()` every 0.5 s for 10 s.
+1. Songs → "Track Test" → **▾** next to Show now → **🎵 Show with track**. Read `window.api.live.get()` every 0.5 s for 10 s.
 **Expected**
 - Until ~2 s: no text (`slideIndex −1`, `intro.firstAt === 2`); the top bar says "🎵 Intro — first line in 0:0x" and
   the media bar "🎵 Intro — first line in … (Space shows it now)".
@@ -212,7 +212,7 @@ resumes its music where it was, as in TC-LIVE-16)
 ### TC-LIVE-25 · The intro and the choir's countdown  `P1`
 **Pre:** TC-SONG-17; stage display open
 **Steps**
-1. **🎵 Show with track**. 2. `←` during the intro. 3. `Space` during the intro.
+1. **▾** next to Show now → **🎵 Show with track**. 2. `←` during the intro. 3. `Space` during the intro.
 **Expected**
 - The projector shows no text during the intro; the stage display shows "🎵 First line in 0:0x" counting down.
 - Step 2: still the intro (Show with track has no plan item before it; see TC-LIVE-32). Step 3: slide 1 shows at once.
