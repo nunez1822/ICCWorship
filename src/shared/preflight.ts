@@ -6,9 +6,11 @@
  * This file only judges facts the operator page gathered (src/renderer/operator/preflight.ts): pure, unit tested.
  */
 
+import { isQuiet } from './mediaVolume'
+
 export type CheckLevel = 'ok' | 'warn' | 'error'
 /** what the check's button does (the page maps it to an action) */
-export type CheckAction = 'openOutput' | 'restartOutput' | 'screens' | 'plans' | 'backupNow' | 'phone' | 'sound' | 'logo'
+export type CheckAction = 'openOutput' | 'restartOutput' | 'screens' | 'plans' | 'backupNow' | 'phone' | 'sound' | 'logo' | 'volumeUp'
 
 export interface Check {
   id: string
@@ -43,6 +45,8 @@ export interface PreflightInput {
   sound: { chosen: string; connected: boolean }
   /** the plan plays something with sound (a video, a backing track, an audio file) */
   planHasSound: boolean
+  /** the operator's volume (settings.mediaVolume; unset = full) */
+  volume?: number
   server: { enabled: boolean; running: boolean; clients: number }
   /** when "Back up now" last saved a copy (the automatic ones stay on this disk: no help if the laptop dies) */
   lastBackupAt?: number
@@ -100,6 +104,9 @@ export function preflight(i: PreflightInput): Check[] {
   if (i.sound.chosen && !i.sound.connected)
     add({ id: 'sound', level: i.planHasSound ? 'error' : 'warn', key: 'soundMissing', params: { label: i.sound.chosen }, action: 'sound' })
   else if (i.planHasSound) add({ id: 'sound', level: 'ok', key: i.sound.chosen ? 'soundChosen' : 'soundDefault', params: { label: i.sound.chosen } })
+  // the volume left (almost) off last time: the first video would be silent
+  if (i.planHasSound && isQuiet(i.volume))
+    add({ id: 'volume', level: 'warn', key: 'volumeLow', params: { pct: Math.round((i.volume ?? 0) * 100) }, action: 'volumeUp' })
 
   // phone remote / stage display
   if (i.server.enabled && !i.server.running) add({ id: 'phone', level: 'warn', key: 'phoneDown', action: 'phone' })

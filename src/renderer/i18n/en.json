@@ -112,6 +112,7 @@
     "loop": "Loop",
     "seekBar": "Position in the video or track (← → move 5 seconds)",
     "videoVolume": "Volume",
+    "volumeHelp": "Volume for every video, sound and backing track. It stays where you leave it, also for the next item.",
     "videoError": "⚠ The projector can't play this video — the file is missing or damaged. Press Space to move on.",
     "clock": "Clock",
     "item": "Item",
@@ -126,7 +127,9 @@
     "send": "Send",
     "noOutput": "⚠ No sound or picture: the projector window is off. Sound and video play through the projector window.",
     "openOutput": "Open projector",
-    "outputClosedSound": "⚠ The projector window was closed: the sound stopped. Turn the projector on to play it again."
+    "outputClosedSound": "⚠ The projector window was closed: the sound stopped. Turn the projector on to play it again.",
+    "volumeLow": "🔇 The volume is turned (almost) all the way down: the room won't hear this.",
+    "volumeUp": "Turn it up"
   },
   "stageQuick": {
     "wrap": "Please wrap up",
@@ -179,6 +182,8 @@
     "assign": "Assign"
   },
   "item": {
+    "level": "This item's level",
+    "levelHelp": "This item's own level: turn down a loud video or turn up a quiet track. The volume on the Live page applies on top, for everything.",
     "title": "Title",
     "loopSeconds": "Auto-advance every N seconds (0 = manual)",
     "slide": "Slide",
@@ -850,7 +855,7 @@
     },
     "showWithTrack": "Show with track",
     "playInPlan": "Play the backing track",
-    "volume": "Backing track volume",
+    "volume": "Backing track level",
     "pill": "Plays the backing track",
     "modalTitle": "Add a backing track",
     "source": "Audio file",
@@ -1006,7 +1011,9 @@
     "actSettings": "Settings",
     "actPlan": "Open plan",
     "actBackup": "Back up now",
-    "actFailed": "That didn't work. Try again, or open Settings → Screens."
+    "actFailed": "That didn't work. Try again, or open Settings → Screens.",
+    "volumeLow": "The volume was left at {{pct}}%: the first video or backing track would be silent.",
+    "actVolumeUp": "Turn it up to 100%"
   },
   "youtube": {
     "button": "From YouTube",

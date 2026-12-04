@@ -221,7 +221,8 @@ export const MACHINE_SETTINGS = [
   'lastManualBackup',
   'disableHwAccel',
   'audioOutputId',
-  'audioOutputLabel'
+  'audioOutputLabel',
+  'mediaVolume'
 ] as const
 
 /**

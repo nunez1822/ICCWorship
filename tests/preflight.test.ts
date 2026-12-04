@@ -57,6 +57,13 @@ describe('preflight', () => {
   it('a projector window that stopped after crashing, or shows only black (safe mode), is an error', () => {
     expect(byId({ ...ready, outputFailed: true }, 'output')).toMatchObject({ level: 'error', key: 'outputFailed', action: 'restartOutput' })
   })
+  it('volume: warns when the plan plays something and the volume was left (almost) off', () => {
+    expect(byId({ ...ready, planHasSound: true, volume: 0 }, 'volume')).toMatchObject({ level: 'warn', action: 'volumeUp', params: { pct: 0 } })
+    expect(byId({ ...ready, planHasSound: true, volume: 0.1 }, 'volume')?.level).toBe('warn')
+    expect(byId({ ...ready, planHasSound: true, volume: 0.5 }, 'volume')).toBeUndefined()
+    expect(byId({ ...ready, planHasSound: true }, 'volume')).toBeUndefined() // never set: full
+    expect(byId({ ...ready, planHasSound: false, volume: 0 }, 'volume')).toBeUndefined() // nothing plays
+  })
   it('sound: only reported when the plan plays something, or the chosen output is gone', () => {
     expect(byId(ready, 'sound')).toBeUndefined()
     expect(byId({ ...ready, planHasSound: true }, 'sound')).toMatchObject({ level: 'ok', key: 'soundDefault' })

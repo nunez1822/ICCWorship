@@ -86,7 +86,7 @@ export function ItemEditor({ item, planDate, onClose, onSave }: { item: PlanItem
                     <input type="checkbox" checked={!!it.track.autoNext} onChange={(e) => set({ track: { ...defTrack(it), autoNext: e.target.checked } })} />{' '}
                     {t('item.autoNext')}
                   </label>
-                  <label className="check">
+                  <label className="check" title={t('item.levelHelp')}>
                     🔊
                     <input
                       type="range"
@@ -211,7 +211,7 @@ export function ItemEditor({ item, planDate, onClose, onSave }: { item: PlanItem
                     <input type="checkbox" checked={!!it.video?.autoNext} onChange={(e) => set({ video: { ...defVideo(it), autoNext: e.target.checked } })} />{' '}
                     {t('item.autoNext')}
                   </label>
-                  <label className="check">
+                  <label className="check" title={t('item.levelHelp')}>
                     🔊
                     <input
                       type="range"
@@ -219,6 +219,7 @@ export function ItemEditor({ item, planDate, onClose, onSave }: { item: PlanItem
                       max={1}
                       step={0.05}
                       value={it.video?.volume ?? 1}
+                      aria-label={t('item.level')}
                       onChange={(e) => set({ video: { ...defVideo(it), volume: +e.target.value } })}
                     />
                   </label>

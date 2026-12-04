@@ -97,6 +97,7 @@ export async function gatherPreflight(): Promise<PreflightInput> {
     outputOnMainScreen: !outputDisplay || outputDisplay.primary,
     sound: { chosen: chosenSound, connected: await soundOutputConnected(chosenSound, st?.audioOutputId) },
     planHasSound,
+    volume: st?.mediaVolume,
     server: { enabled: !!st?.serverEnabled, running: server.running, clients: server.clients },
     lastBackupAt: st?.lastManualBackup,
     logoMissing,

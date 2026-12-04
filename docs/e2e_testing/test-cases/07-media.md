@@ -29,9 +29,12 @@ Fixtures: `sample.mp4` (5 s color bars + tone), `sample.jpg`, `sample.mp3` (4 s 
 ### TC-MED-03 · Video controls  `P0`
 **Pre:** TC-MED-02
 **Steps**
-1. Press `P` (pause), then `P`. 2. Click the start of the progress bar. 3. Volume slider to 0. 4. Tick **Loop**, wait 7 s.
+1. Press `P` (pause), then `P`. 2. Click the start of the progress bar. 3. Volume slider to 0, then back to full
+   (it is kept for every later case). 4. Tick **Loop**, wait 7 s.
 **Expected**
-- Pause/resume works; seeking jumps to ~0:00; with Loop the video restarts instead of stopping.
+- Pause/resume works (the Live page's preview pauses too, TC-LIVE-37); seeking jumps to ~0:00; the volume slider
+  turns the projector's sound down (it is the volume for everything, TC-LIVE-38); with Loop the video restarts
+  instead of stopping.
 
 ### TC-MED-04 · Video item auto-next  `P1`
 **Steps**

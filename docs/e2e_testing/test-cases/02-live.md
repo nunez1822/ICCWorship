@@ -337,7 +337,7 @@ second song's item (if its timing is recorded, enter it part-way so it starts wi
 **Expected**
 - 1: the position line is announced as "Position in the video or track (← → move 5 seconds)" (a slider); each `→`
   moves 5 s ahead, `←` 5 s back, `Home` to the start. The slides don't change (the arrows belong to the bar).
-- 2: the slider is announced as "Volume" and changes the volume.
+- 2: the slider is announced as "Volume" and changes the volume (of everything, TC-LIVE-38).
 
 ### TC-LIVE-36 · The selected plan survives a reload of the main window  `P2`
 **Pre:** two plans; the one selected on the Live page is not the next upcoming one; nothing live
@@ -346,3 +346,37 @@ second song's item (if its timing is recorded, enter it part-way so it starts wi
 **Expected**
 - The Live page shows the same plan as before (not the next upcoming one). After a full quit and relaunch, the next
   upcoming plan is selected, as before.
+
+### TC-LIVE-37 · The live preview pauses and seeks with the projector  `P1`
+**Pre:** `sample.mp4` in the library (TC-MED-01), live with **Loop** ticked
+**Steps**
+1. Click **⏸ Pause** and wait 2 s.
+2. Click the progress bar at about 70 %.
+3. Click **▶ Play**.
+**Expected**
+- 1: the video in the Live page's preview stops on the same frame as the projector and stays there (it used to play
+  on by itself). In the page: the preview `<video>` (`.monitor-frame.live video`) is paused at the projector's
+  `currentTime` (within 0.05 s).
+- 2: both jump to the same place and stay paused. Open Plans and come back to Live: the preview is still paused on the
+  projector's frame (it never starts by itself).
+- 3: both play on together (within a second of each other); with Loop both start over at the end.
+- The preview stays muted: only the projector's sound is heard.
+
+### TC-LIVE-38 · One volume for every video, sound and backing track  `P0`
+**Pre:** `sample.mp4` and `sample.mp3` in the library (TC-MED-01)
+**Steps**
+1. Put the video live; move the 🔊 slider in the media bar to about 40 % (mouse), then Tab to it and press `←` twice.
+2. Put `sample.mp3` live, then a song with a backing track (TC-SONG-12) from a plan.
+3. Quit ICCWorship and start it again; put the video live.
+**Expected**
+- 1: the projector's video plays at that volume at once (`volume` ≈ 0.3 in the output page); hovering the slider says
+  "Volume for every video, sound and backing track. It stays where you leave it, also for the next item.";
+  `window.api.settings.get()` → `mediaVolume: 0.3`.
+- 2: each starts at the same volume and the slider still shows it (it used to jump back to full for every item).
+  An item with its own level in the plan (Plans → item options → 🔊, tooltip "This item's own level…") plays at that
+  level times the slider (0.5 × 0.3 = 0.15).
+- 3: the slider and the sound are still at 0.3.
+- Left at 0: putting a video live shows "🔇 The volume is turned (almost) all the way down…" with **Turn it up**, and
+  "Ready for Sunday?" (with sound in the plan) warns "The volume was left at 0%…" with **Turn it up to 100%**. Restoring a backup from another computer keeps this computer's volume
+  (like the sound output).
+- In Spanish the tooltip reads "Volumen de todos los videos, sonidos y pistas…".

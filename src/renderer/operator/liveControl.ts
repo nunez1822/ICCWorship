@@ -16,6 +16,7 @@ import { localDate } from '@shared/dates'
 import { buildItem, themeBackground } from '../lib/buildSlides'
 import { createActionQueue } from '../lib/actionQueue'
 import { afterRecovery, useApp, t, toastError } from './store'
+import { isQuiet } from '@shared/mediaVolume'
 
 /**
  * Everything the operator (keyboard, mouse, phone remote) can do to the screens.
@@ -37,7 +38,10 @@ async function push(patch: Partial<LiveState>): Promise<LiveState> {
   // Sound and video play in the projector window: with it closed nothing is heard. Say so whenever
   // something starts playing (a new video / audio / backing track, or play pressed) instead of silence.
   const v = patch.video
-  if (v?.playing && (!before || before.src !== v.src || !before.playing)) warnIfNoOutput()
+  if (v?.playing && (!before || before.src !== v.src || !before.playing)) {
+    warnIfNoOutput()
+    warnIfMuted()
+  }
   if (s) useApp.setState({ live: s })
   // a new video (or none) starts with fresh progress, so its own load error is reported
   // even when the previous video failed too (progress only arrives from the projector)
@@ -53,6 +57,12 @@ async function push(patch: Partial<LiveState>): Promise<LiveState> {
  * A failed action shows a toast (a key press or phone tap must not fail silently) and the
  * queue keeps going.
  */
+/** the operator's volume is (almost) off: the next video or track would be silent with no sign why */
+function warnIfMuted(): void {
+  if (!isQuiet(st().settings.mediaVolume)) return
+  st().toast(t('live.volumeLow'), 'err', 10_000, { label: t('live.volumeUp'), run: () => void st().setSettings({ mediaVolume: 1 }) })
+}
+
 function warnIfNoOutput(): void {
   if (st().outputOpen) return
   st().toast(t('live.noOutput'), 'err', 10_000, { label: t('live.openOutput'), run: () => void api().output.open() })
@@ -632,7 +642,7 @@ function videoEnded(l: LiveState): boolean {
  * Video controls. Call them through `enqueue` (they compute from the live video, like the
  * other actions). `src` is the video the control belonged to when it was used: if another
  * item went live while the action waited in the queue, it is dropped instead of seeking
- * or changing the volume of a video the operator wasn't looking at.
+ * or changing a video the operator wasn't looking at.
  */
 export async function videoSeek(seconds: number, src?: string): Promise<void> {
   const l = live()
