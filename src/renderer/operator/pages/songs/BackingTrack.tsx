@@ -26,7 +26,7 @@ export function BackingTrackCard({ song }: { song: Song }) {
   // "Use as a song's backing track…" (Media page): open the track window at once, with that music loaded
   const [handed, setHanded] = useState(() => (s.focus?.page === 'songs' && s.focus.id === song.id ? s.focus.track : undefined))
   const [adding, setAdding] = useState(!!handed && !s.dataStatus?.readOnly)
-  const [timing, setTiming] = useState<null | 'record' | 'edit'>(null)
+  const [timing, setTiming] = useState(false)
   useEffect(() => {
     // taken: coming back to this song later must not open it again
     if (handed) useApp.setState({ focus: undefined })
@@ -103,14 +103,9 @@ export function BackingTrackCard({ song }: { song: Song }) {
               </span>
             )}
             <TimingBadge song={song} />
-            <button className="btn sm" onClick={() => refuseWhileReadOnly() || setTiming('record')} title={t('timing.recordHelp')}>
-              ⏱ {t('timing.record')}
+            <button className="btn sm" onClick={() => refuseWhileReadOnly() || setTiming(true)} title={t('timing.recordHelp')}>
+              ⏱ {t(track.timings ? 'timing.edit' : 'timing.record')}
             </button>
-            {track.timings && (
-              <button className="btn sm" onClick={() => refuseWhileReadOnly() || setTiming('edit')}>
-                {t('timing.edit')}
-              </button>
-            )}
             <button className="btn sm" onClick={() => refuseWhileReadOnly() || setAdding(true)}>
               {t('track.replace')}
             </button>
@@ -139,7 +134,7 @@ export function BackingTrackCard({ song }: { song: Song }) {
           }}
         />
       )}
-      {timing && track && <TimingModal song={song} edit={timing === 'edit'} onClose={() => setTiming(null)} />}
+      {timing && track && <TimingModal song={song} onClose={() => setTiming(false)} />}
     </>
   )
 }

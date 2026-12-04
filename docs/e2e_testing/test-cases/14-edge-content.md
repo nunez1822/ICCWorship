@@ -202,7 +202,7 @@ foreach ($s in @(@(16,16,'tiny'), @(1080,4000,'tall'), @(6000,400,'wide'))) { $b
 ### TC-EDGE-22 · No new track while the data is read-only  `P1`
 **Pre:** data opened read-only (TC-BAK-08)
 **Steps**
-1. Click **＋ Add backing track…** (or **Replace…**) on a song. 2. On a song with a track, **⏱ Record timing**.
+1. Click **＋ Add backing track…** (or **Replace…**) on a song. 2. On a song with a track, **⏱ Record timing** (or **⏱ Edit timing**).
 **Expected**
 - At once, before any file is chosen or read: the read-only message "Not saved: this data is open read-only (see
   the red bar at the bottom)" — not "The backing track could not be made". No window opens, no file appears in

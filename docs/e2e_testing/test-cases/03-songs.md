@@ -156,26 +156,35 @@ Reload the operator (`location.reload()`), then do TC-SONG-12.
 - "⚠ This file is mono (one channel): the voice can't be separated…"; there is no **Save the track** button.
   **← Back** and **Yes — use it as is** still work (a mono instrumental is fine to play).
 
-### TC-SONG-17 · Record the timing, then fine-tune it  `P1`
+### TC-SONG-17 · Record the timing, fix one slide, play it back  `P1`
 **Pre:** TC-SONG-12 ("Track Test", 3 slides, with its track)
 **Steps**
-1. "Track Test" → **⏱ Record timing** → **⏺ Start**. Press `Space` about 1 s, 3 s and 6 s into the music.
-2. **⏹ Stop**. 3. Change the three times to `2`, `5`, `8` (type, or −½ / +½); **▶** next to a time plays from 2 s
-   before it. 4. **✓ Save**.
+1. "Track Test" → **⏱ Record timing** → **⏺ Record**. Press `Space` about 1 s, 3 s and 6 s into the music.
+2. **⏹ Stop** (if the music still plays). On slide 2's row, press the red **⏺** ("Record from slide 2"), press
+   `Space` about 1 s after the music starts, then **⏹ Stop**.
+3. Tab to the cue marked **2** on the picture and press `→`, then `Shift+→`; type `2` in slide 1's time box + Enter,
+   then `5` in slide 2's and `8` in slide 3's.
+4. **▶ Play it back**, watch for 9 s, **⏹ Stop**. 5. **✓ Save**.
 **Expected**
-- While recording: "On screen now: 🎵 Intro (no text)" before the first press, then the slide each press started, and
-  "Next press (n of 3)". `←` / `Backspace` takes the last press back.
-- After Stop: three increasing times (about 1, 3, 6). Save is disabled until every slide has a time.
-- A time that isn't after the one before it (press −½ on slide 2 until it is below slide 1): Save is disabled, that
-  time is red, and the message says "Each slide must start after the one before it…" (not "3 of 3 slides have a
-  time").
-- Step 4: "⏱ Timing saved…"; the card shows **⏱ timing** and **Edit timing**;
-  `track.timings` = `[2, 5, 8]` and `track.timingsKey` is set.
-- **Edit timing** opens the list directly (no recording); **Remove the timing** removes it.
+- Step 1: the window is titled "⏱ Record timing — Track Test", with one help line, a picture of the track and the 3
+  slides listed with "—" for their times. While recording: a big "On screen now" box with "🎵 Intro (no text)"
+  before the first press, then the first two lines of the slide each press started and "Next tap (n of 3): …"; the
+  list highlights that slide and the picture shows a numbered marker at each press and a red playhead. `←` /
+  `Backspace` takes the last press back. After the 3rd press the recording ends by itself and the music plays on.
+- Step 2: the music starts 3 s before slide 2's time; only slide 2's time changes, slides 1 and 3 keep theirs
+  (Save becomes possible without recording everything again).
+- Step 3: the marker moves 0.1 s, then 1 s (the times box follows); a time can never pass its neighbours (typing
+  `0:30` in slide 1's box stops just before slide 2). Times show as `0:02.0`.
+- Step 4: the list's highlight and the big box change slide by themselves at 2, 5 and 8 s.
+- Step 5: "⏱ Timing saved…"; the card shows **⏱ timing** and one button **⏱ Edit timing** (instead of Record
+  timing); `track.timings` = `[2, 5, 8]` and `track.timingsKey` is set.
+- **Edit timing** opens with the times in place; **Remove the timing** removes it. Closing with ✕ after no change
+  asks nothing; after a change it asks "Close without saving the timing?".
+- With slides changed since (an extra line), the window says the slides changed and starts with no times.
 - Saving, closing (✕) or **Remove the timing** never shows an error toast such as "⚠ This video can't be played…" —
   nothing went wrong (also after ▶ listening to a cue).
-- The −½ / +½ buttons are read out as "Half a second earlier" / "Half a second later" ("Medio segundo antes" /
-  "Medio segundo después" in Spanish) and have the same tooltip.
+- In Spanish: "⏱ Grabar tiempos — …", **⏺ Grabar**, **▶ Reproducir para revisar**, the row ⏺ reads "Grabar desde la
+  diapositiva n".
 
 ### TC-SONG-18 · Cancel while the file is still being read makes no track  `P1`
 **Pre:** TC-SONG-12's setup, "Track Test" without a backing track; a large audio file queued
